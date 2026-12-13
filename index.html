@@ -1,0 +1,3019 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#2e3244">
+<link rel="icon" type="image/svg+xml" href="icon.svg">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon.svg">
+<title>Anderdingus Games</title>
+
+<style>
+:root {
+    --accent: #5986da;
+}
+
+* {
+    box-sizing: border-box;
+}
+
+:focus-visible {
+    outline: 3px solid #fff;
+    outline-offset: 3px;
+}
+
+body {
+    margin: 0;
+    min-height: 100vh;
+    font-family: Arial, sans-serif;
+    background: linear-gradient(135deg, #2e3244, #36224b);
+    color: white;
+}
+
+.sidebar {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 190px;
+    height: 100vh;
+    padding: 20px 12px;
+    background: rgba(0,0,0,.3);
+    backdrop-filter: blur(10px);
+    overflow-y: auto;
+    z-index: 10;
+}
+
+.sidebar h2 {
+    font-size: 19px;
+    text-align: center;
+}
+
+.category {
+    display: block;
+    width: 100%;
+    margin: 5px 0;
+    padding: 11px;
+    border: none;
+    border-radius: 7px;
+    background: rgba(255,255,255,.1);
+    color: white;
+    text-align: left;
+    cursor: pointer;
+}
+
+.category:hover,
+.category.active {
+    background: var(--accent);
+}
+
+.main {
+    margin-left: 190px;
+    padding: 25px;
+}
+
+header {
+    text-align: center;
+    margin-bottom: 25px;
+}
+
+h1 {
+    font-size: clamp(32px, 6vw, 55px);
+    margin: 10px;
+    font-weight: 900;
+    background: linear-gradient(white, #a5b4fc);
+    color: transparent;
+    background-clip: text;
+    -webkit-background-clip: text;
+}
+
+.search-row {
+    display: flex;
+    justify-content: center;
+    gap: 10px;
+    flex-wrap: wrap;
+    margin: 20px 0;
+}
+
+input, textarea, select {
+    padding: 14px;
+    width: min(420px, 90%);
+    border: none;
+    border-radius: 8px;
+    font-size: 16px;
+    font-family: inherit;
+}
+
+select {
+    width: auto;
+    padding: 12px;
+    cursor: pointer;
+}
+
+.action {
+    border: none;
+    padding: 12px 18px;
+    border-radius: 8px;
+    background: var(--accent);
+    color: white;
+    font-weight: bold;
+    cursor: pointer;
+}
+
+.action:hover {
+    filter: brightness(1.15);
+}
+
+.action:disabled {
+    opacity: .5;
+    cursor: default;
+}
+
+.action.small {
+    padding: 8px 12px;
+    font-size: 13px;
+}
+
+.action.ghost {
+    background: rgba(255,255,255,.15);
+}
+
+.action.danger {
+    background: #c0392b;
+}
+
+#status {
+    text-align: center;
+    color: #cbd5e1;
+    margin: 15px;
+}
+
+/* ---------- Daily bar & recent ---------- */
+#dailyBar {
+    max-width: 640px;
+    margin: 0 auto 14px;
+    padding: 10px 14px;
+    border-radius: 10px;
+    background: rgba(0,0,0,.3);
+    border: 1px solid rgba(255,255,255,.1);
+    font-size: 14px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    flex-wrap: wrap;
+}
+
+#dailyBar .progress { width: 110px; margin: 0; }
+#dailyBar.done { border-color: #3cb371; }
+
+#recent {
+    margin: 0 0 20px;
+}
+
+#recent h3 {
+    margin: 0 0 8px;
+    font-size: 15px;
+    color: #cbd5e1;
+}
+
+#recentRow {
+    display: flex;
+    gap: 8px;
+    overflow-x: auto;
+    padding-bottom: 6px;
+}
+
+.chip {
+    flex: none;
+    border: none;
+    padding: 8px 12px;
+    border-radius: 18px;
+    background: rgba(255,255,255,.12);
+    color: white;
+    cursor: pointer;
+    font-size: 13px;
+    white-space: nowrap;
+}
+
+.chip:hover { background: var(--accent); }
+.chip.sel { background: var(--accent); }
+
+#games {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(175px, 1fr));
+    gap: 16px;
+}
+
+.game {
+    min-width: 0;
+    padding: 17px;
+    border-radius: 12px;
+    background: rgba(0,0,0,.3);
+    border: 1px solid rgba(255,255,255,.1);
+    transition: .2s;
+}
+
+.game:hover {
+    transform: translateY(-4px);
+    background: rgba(255,255,255,.12);
+}
+
+.empty-state {
+    grid-column: 1 / -1;
+    padding: 28px;
+    border: 1px solid rgba(255,255,255,.1);
+    border-radius: 12px;
+    background: rgba(0,0,0,.2);
+    color: #cbd5e1;
+    text-align: center;
+}
+
+.game-icon {
+    height: 95px;
+    display: grid;
+    place-items: center;
+    font-size: 48px;
+    background: linear-gradient(135deg, #414d75, #69458c);
+    border-radius: 9px;
+    margin-bottom: 12px;
+    overflow: hidden;
+}
+
+.game-icon img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+.game h3 {
+    font-size: 16px;
+    margin: 5px 0;
+    overflow-wrap: anywhere;
+}
+
+.game p {
+    color: #b9c3d9;
+    font-size: 12px;
+    margin: 7px 0 13px;
+}
+
+.game-actions {
+    display: flex;
+    gap: 5px;
+}
+
+.play {
+    flex: 1;
+    border: none;
+    border-radius: 6px;
+    padding: 10px;
+    background: var(--accent);
+    color: white;
+    font-weight: bold;
+    cursor: pointer;
+}
+
+.favorite, .vote {
+    border: none;
+    border-radius: 6px;
+    width: 34px;
+    background: rgba(255,255,255,.15);
+    color: white;
+    font-size: 15px;
+    cursor: pointer;
+}
+
+.vote.on { background: var(--accent); }
+
+#loadMore {
+    display: block;
+    margin: 30px auto;
+}
+
+/* ---------- User bar ---------- */
+#userbar {
+    position: fixed;
+    top: 12px;
+    right: 14px;
+    z-index: 20;
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    max-width: calc(100vw - 210px);
+}
+
+.badge {
+    display: inline-block;
+    min-width: 18px;
+    padding: 1px 5px;
+    margin-left: 4px;
+    border-radius: 9px;
+    background: #e0527a;
+    font-size: 11px;
+    text-align: center;
+}
+
+/* ---------- Modal ---------- */
+#overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 50;
+    display: grid;
+    place-items: center;
+    padding: 16px;
+    background: rgba(0,0,0,.6);
+}
+
+#overlay[hidden] { display: none; }
+
+#modal {
+    position: relative;
+    width: min(600px, 100%);
+    max-height: 90vh;
+    overflow-y: auto;
+    padding: 24px;
+    border-radius: 14px;
+    background: #2a2540;
+    border: 1px solid rgba(255,255,255,.15);
+}
+
+#modalClose {
+    position: absolute;
+    top: 10px;
+    right: 12px;
+    border: none;
+    background: none;
+    color: #cbd5e1;
+    font-size: 20px;
+    cursor: pointer;
+}
+
+#modal h2 { margin-top: 0; }
+
+.form { display: flex; flex-direction: column; gap: 10px; }
+.form input, .form textarea { width: 100%; }
+.form textarea { resize: vertical; min-height: 70px; }
+.form.row { flex-direction: row; }
+.form.row input { flex: 1; }
+
+.err { color: #ff8a9b; min-height: 1em; margin: 0; font-size: 14px; }
+.muted { color: #b9c3d9; font-size: 13px; }
+.row-btns { display: flex; gap: 8px; flex-wrap: wrap; margin: 12px 0; }
+.link { background: none; border: none; color: #a5b4fc; cursor: pointer; padding: 0; font-size: 13px; text-align: left; }
+.repo-list { display: grid; gap: 8px; margin: 14px 0; }
+.repo-item { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px; border-radius: 8px; background: rgba(255,255,255,.08); }
+.repo-item > div { min-width: 0; }
+.repo-item strong, .repo-item span { display: block; overflow-wrap: anywhere; }
+.repo-item span { color: #b9c3d9; font-size: 12px; margin-top: 3px; }
+
+/* ---------- Profile ---------- */
+.profile-head {
+    display: flex;
+    gap: 16px;
+    align-items: center;
+    margin-bottom: 14px;
+}
+
+.avatar {
+    display: grid;
+    place-items: center;
+    width: 72px;
+    height: 72px;
+    flex: none;
+    font-size: 40px;
+    border-radius: 50%;
+    background: rgba(255,255,255,.1);
+    border: 4px solid var(--accent);
+}
+
+.avatar.sm { width: 42px; height: 42px; font-size: 22px; border-width: 3px; }
+
+.frame-glow { box-shadow: 0 0 16px var(--accent); }
+.frame-double { box-shadow: 0 0 0 4px #2a2540, 0 0 0 7px var(--accent); }
+.frame-rainbow {
+    border-color: transparent;
+    background:
+        linear-gradient(#3a3458, #3a3458) padding-box,
+        conic-gradient(red, orange, yellow, lime, cyan, blue, magenta, red) border-box;
+}
+
+.profile-head h2 { margin: 0; overflow-wrap: anywhere; }
+
+.xpbar, .progress {
+    height: 8px;
+    border-radius: 4px;
+    background: rgba(255,255,255,.15);
+    overflow: hidden;
+    margin-top: 6px;
+}
+
+.xpbar > div, .progress > div {
+    height: 100%;
+    background: var(--accent);
+}
+
+.stat-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(110px, 1fr));
+    gap: 8px;
+    margin: 14px 0;
+}
+
+.stat {
+    padding: 10px;
+    border-radius: 8px;
+    background: rgba(255,255,255,.08);
+    text-align: center;
+}
+
+.stat b { display: block; font-size: 20px; }
+.stat span { font-size: 12px; color: #b9c3d9; }
+
+.badges { display: flex; flex-wrap: wrap; gap: 6px; font-size: 24px; }
+
+.showcase { margin: 14px 0; }
+.showcase h4 { margin: 0 0 8px; }
+.showcase .items { display: flex; flex-wrap: wrap; gap: 8px; }
+
+.picker { display: flex; flex-wrap: wrap; gap: 6px; }
+
+.picker button {
+    min-width: 40px;
+    height: 40px;
+    padding: 0 8px;
+    border: 2px solid transparent;
+    border-radius: 8px;
+    background: rgba(255,255,255,.1);
+    color: white;
+    font-size: 22px;
+    cursor: pointer;
+}
+
+.picker button.sel { border-color: white; }
+.picker button:disabled { opacity: .35; cursor: not-allowed; }
+.picker.colors button { font-size: 0; width: 40px; padding: 0; }
+.picker.text button { font-size: 13px; }
+
+hr { border: none; border-top: 1px solid rgba(255,255,255,.12); margin: 18px 0; }
+
+.dot {
+    display: inline-block;
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    background: #6b7280;
+    margin-right: 6px;
+}
+
+.dot.on { background: #3cb371; }
+
+/* ---------- Achievements ---------- */
+.ach {
+    display: flex;
+    gap: 12px;
+    align-items: center;
+    padding: 10px;
+    margin: 8px 0;
+    border-radius: 10px;
+    background: rgba(255,255,255,.07);
+    opacity: .55;
+}
+
+.ach.done { opacity: 1; background: rgba(255,255,255,.14); }
+.ach .icon { font-size: 30px; }
+.ach .info { flex: 1; min-width: 0; }
+.ach .info small { color: #b9c3d9; }
+
+/* ---------- Lists (friends, leaderboard, reports) ---------- */
+.item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 10px;
+    margin: 8px 0;
+    border-radius: 10px;
+    background: rgba(255,255,255,.08);
+}
+
+.item .grow { flex: 1; min-width: 0; }
+.item .grow b { overflow-wrap: anywhere; }
+.item .rank { width: 28px; text-align: center; font-weight: bold; color: #fde68a; }
+.item .value { font-weight: bold; }
+
+.tabs { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 10px; }
+
+/* ---------- DMs ---------- */
+.dm-box {
+    height: 300px;
+    overflow-y: auto;
+    padding: 10px;
+    margin: 10px 0;
+    border-radius: 10px;
+    background: rgba(0,0,0,.25);
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.dm {
+    max-width: 80%;
+    padding: 8px 12px;
+    border-radius: 12px;
+    background: rgba(255,255,255,.12);
+    align-self: flex-start;
+    overflow-wrap: anywhere;
+    font-size: 14px;
+}
+
+.dm.mine { align-self: flex-end; background: var(--accent); }
+
+/* ---------- Chat ---------- */
+#chat {
+    position: fixed;
+    top: 0;
+    right: 0;
+    z-index: 30;
+    width: min(360px, 100%);
+    height: 100vh;
+    display: flex;
+    flex-direction: column;
+    background: #231f35;
+    border-left: 1px solid rgba(255,255,255,.15);
+    transform: translateX(100%);
+    transition: transform .25s;
+}
+
+#chat.open { transform: none; }
+
+#chat header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 14px;
+    margin: 0;
+    text-align: left;
+    background: rgba(0,0,0,.3);
+}
+
+#chat header button {
+    border: none;
+    background: none;
+    color: white;
+    font-size: 18px;
+    cursor: pointer;
+}
+
+#chatMessages {
+    flex: 1;
+    overflow-y: auto;
+    padding: 12px;
+}
+
+.msg { display: flex; gap: 8px; margin-bottom: 12px; }
+.msg .avatar-sm { font-size: 22px; flex: none; }
+.msg .body { min-width: 0; flex: 1; }
+.msg .meta { font-size: 12px; color: #b9c3d9; }
+
+.msg .meta button.name {
+    border: none;
+    background: none;
+    padding: 0;
+    color: #c7d2fe;
+    font-weight: bold;
+    cursor: pointer;
+}
+
+.msg.own .meta button.name { color: #fde68a; }
+.msg .text { overflow-wrap: anywhere; font-size: 14px; }
+
+.msg .tools { opacity: 0; transition: .15s; }
+.msg:hover .tools { opacity: 1; }
+.msg .tools button { border: none; background: none; cursor: pointer; font-size: 12px; padding: 0 3px; }
+
+@media (hover: none) { .msg .tools { opacity: 1; } }
+
+#chatForm {
+    display: flex;
+    gap: 6px;
+    padding: 10px;
+    background: rgba(0,0,0,.3);
+}
+
+#chatForm input { flex: 1; width: auto; padding: 10px; }
+
+.chat-login { padding: 24px; text-align: center; }
+
+/* ---------- Toasts ---------- */
+#toasts {
+    position: fixed;
+    bottom: 16px;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 100;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    align-items: center;
+}
+
+.toast {
+    padding: 12px 18px;
+    border-radius: 10px;
+    background: #111827;
+    border: 1px solid var(--accent);
+    box-shadow: 0 6px 20px rgba(0,0,0,.4);
+    animation: pop .25s;
+}
+
+@keyframes pop {
+    from { transform: translateY(12px); opacity: 0; }
+    to { transform: none; opacity: 1; }
+}
+
+@media(max-width: 700px) {
+    .sidebar {
+        width: 100%;
+        height: auto;
+        position: relative;
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: center;
+    }
+
+    .sidebar h2 {
+        width: 100%;
+    }
+
+    .category {
+        width: auto;
+    }
+
+    .main {
+        margin-left: 0;
+    }
+
+    #userbar {
+        position: static;
+        padding: 10px;
+        justify-content: center;
+        max-width: none;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+        scroll-behavior: auto !important;
+        transition-duration: .01ms !important;
+        animation-duration: .01ms !important;
+        animation-iteration-count: 1 !important;
+    }
+}
+</style>
+</head>
+
+<body>
+
+<aside class="sidebar" aria-label="Game categories">
+    <h2>🎮 Categories</h2>
+    <button class="category active" data-category="All" aria-pressed="true">All Games</button>
+    <button class="category" data-category="Favorites" aria-pressed="false">⭐ Favorites</button>
+    <div id="categories"></div>
+</aside>
+
+<div id="userbar">
+    <button class="action small ghost" id="achBtn">🏆 Achievements</button>
+    <button class="action small ghost" id="boardBtn">📊 Leaderboards</button>
+    <button class="action small ghost" id="friendsBtn">👥 Friends<span class="badge" id="friendBadge" hidden></span></button>
+    <button class="action small ghost" id="chatBtn" aria-controls="chat" aria-expanded="false">💬 Chat<span class="badge" id="chatBadge" hidden></span></button>
+    <button class="action small ghost" id="reposBtn">🗂️ Game Repos</button>
+    <button class="action small" id="accountBtn">Log in</button>
+</div>
+
+<main class="main">
+
+<header>
+    <h1>ANDERDINGUS GAMES</h1>
+    <p>Your browser gaming library</p>
+
+    <div id="dailyBar"></div>
+
+    <div class="search-row">
+        <input
+            id="search"
+            type="text"
+            aria-label="Search games"
+            placeholder="Search thousands of games..."
+        >
+        <select id="sort" title="Sort games">
+            <option value="default">Sort: Default</option>
+            <option value="az">A → Z</option>
+            <option value="za">Z → A</option>
+            <option value="top">👍 Top rated</option>
+            <option value="played">🔥 Most played</option>
+        </select>
+        <button class="action" id="random">🎲 Random Game</button>
+    </div>
+
+    <div id="status" role="status" aria-live="polite" aria-atomic="true">Loading game catalog...</div>
+</header>
+
+<section id="recent" hidden>
+    <h3>🕘 Continue playing</h3>
+    <div id="recentRow"></div>
+</section>
+
+<div id="games"></div>
+
+<button class="action" id="loadMore" hidden>
+    Load More Games
+</button>
+
+</main>
+
+<!-- Modal -->
+<div id="overlay" hidden>
+    <div id="modal" role="dialog" aria-modal="true" aria-label="Anderdingus Games dialog">
+        <button id="modalClose" title="Close" aria-label="Close dialog">✕</button>
+        <div id="modalBody"></div>
+    </div>
+</div>
+
+<!-- Live chat drawer -->
+<aside id="chat" aria-label="Global chat" inert>
+    <header>
+        <strong>💬 Global Chat</strong>
+        <button id="chatClose" title="Close" aria-label="Close global chat">✕</button>
+    </header>
+    <div id="chatMessages"></div>
+    <form id="chatForm" autocomplete="off">
+        <input id="chatInput" type="text" maxlength="300" placeholder="Say something...">
+        <button class="action small" type="submit">Send</button>
+    </form>
+</aside>
+
+<div id="toasts" aria-live="polite" aria-atomic="false"></div>
+
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-app.js";
+import {
+    getAuth, onAuthStateChanged, createUserWithEmailAndPassword,
+    signInWithEmailAndPassword, signOut, deleteUser, GoogleAuthProvider,
+    signInWithPopup, sendPasswordResetEmail
+} from "https://www.gstatic.com/firebasejs/11.0.2/firebase-auth.js";
+import {
+    getFirestore, doc, getDoc, getDocs, setDoc, updateDoc, deleteDoc,
+    onSnapshot, collection, query, where, orderBy, limit, addDoc,
+    serverTimestamp, arrayUnion, arrayRemove, increment, runTransaction,
+    FieldPath
+} from "https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js";
+import { getAnalytics, isSupported, logEvent } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-analytics.js";
+
+/* ====================== Firebase ====================== */
+const firebaseConfig = {
+  apiKey: "AIzaSyBTgV_nSoH7MA7t0InOPH-Cf7eBMGTuiwE",
+  authDomain: "bobby-ef549.firebaseapp.com",
+  projectId: "bobby-ef549",
+  storageBucket: "bobby-ef549.firebasestorage.app",
+  messagingSenderId: "76539222479",
+  appId: "1:76539222479:web:791ef2ed43832617a15aba",
+  measurementId: "G-F5YQ4D16J7"
+};
+
+// Optional: paste your reCAPTCHA v3 site key here to turn on Firebase App Check.
+// (Firebase console -> App Check -> register your web app with reCAPTCHA v3.)
+const APP_CHECK_SITE_KEY = "";
+
+const app = initializeApp(firebaseConfig);
+
+if (APP_CHECK_SITE_KEY) {
+    try {
+        const { initializeAppCheck, ReCaptchaV3Provider } =
+            await import("https://www.gstatic.com/firebasejs/11.0.2/firebase-app-check.js");
+        initializeAppCheck(app, {
+            provider: new ReCaptchaV3Provider(APP_CHECK_SITE_KEY),
+            isTokenAutoRefreshEnabled: true
+        });
+    } catch (err) {
+        console.warn("App Check failed to start:", err);
+    }
+}
+
+const auth = getAuth(app);
+const db = getFirestore(app);
+
+let analytics = null;
+isSupported().then(ok => { if (ok) analytics = getAnalytics(app); }).catch(() => {});
+const track = (name, params) => { if (analytics) logEvent(analytics, name, params); };
+
+/* ====================== State ====================== */
+const CDN = "https://cdn.jsdelivr.net/gh/GoatTech-42/NEBULACDN@main";
+const CATALOG_URL = CDN + "/games.json";
+const DEFAULT_REPOSITORY = {
+    id: "official",
+    name: "Anderdingus Games",
+    catalogUrl: CATALOG_URL,
+    baseUrl: CDN + "/"
+};
+const CUSTOM_REPOS_KEY = "anderdingus-custom-repositories";
+
+let allGames = [];
+let filteredGames = [];
+let customRepositories = readCustomRepositories();
+let repositoryLoadStatus = new Map();
+let catalogLoadToken = 0;
+let currentCategory = "All";
+let displayedGames = 0;
+const PAGE_SIZE = 60;
+let sortMode = "default";
+const rankCache = {};
+
+let favorites = new Set(
+    JSON.parse(localStorage.getItem("anderdingus-favorites") || "[]")
+);
+
+let currentUser = null;
+let profile = null;
+let isAdmin = false;
+let registering = false;
+let syncedFavs = false;
+let friends = [];
+let incoming = [];
+let myVotes = new Map();
+let unsubs = [];
+let heartbeat = null;
+
+let modalRefresh = null;
+let modalCleanup = null;
+let modalToken = 0;
+const pendingAch = new Set();
+const profCache = new Map();
+
+const gamesContainer = document.getElementById("games");
+const categoriesContainer = document.getElementById("categories");
+const searchInput = document.getElementById("search");
+const sortSel = document.getElementById("sort");
+const status = document.getElementById("status");
+const loadMoreButton = document.getElementById("loadMore");
+
+const icons = {
+    Platformer: "🏃", Puzzle: "🧩", Racing: "🏎️", Shooter: "🔫",
+    Sports: "⚽", Fighting: "🥊", Horror: "👻", Minecraft: "⛏️",
+    Mario: "🍄", Sonic: "💨", Pokemon: "⚡", RPG: "⚔️",
+    Strategy: "♟️", Simulation: "🏗️", Zelda: "🗡️", Other: "🎮"
+};
+
+const gameKey = g => `${g.repoId ? `${g.repoId}:` : ""}${String(g.id ?? g.slug ?? g.name)}`;
+const sk = g => gameKey(g).replace(/[^A-Za-z0-9_-]/g, "_").slice(0, 100);
+const len = a => (a || []).length;
+
+const dayStr = (d = new Date()) =>
+    `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+
+const yesterdayStr = () => {
+    const d = new Date();
+    d.setDate(d.getDate() - 1);
+    return dayStr(d);
+};
+
+/* ====================== DOM helpers ====================== */
+function h(tag, props = {}, ...kids) {
+    const el = document.createElement(tag);
+    for (const [k, v] of Object.entries(props)) {
+        if (k === "class") el.className = v;
+        else if (k === "style") el.style.cssText = v;
+        else if (k.startsWith("on")) el.addEventListener(k.slice(2), v);
+        else el[k] = v;
+    }
+    kids.flat().forEach(c => { if (c != null && c !== false) el.append(c); });
+    return el;
+}
+
+const btn = (text, onclick, cls = "action small ghost") =>
+    h("button", { class: cls, type: "button", textContent: text, onclick });
+
+function toast(message) {
+    const t = h("div", { class: "toast", textContent: message });
+    document.getElementById("toasts").append(t);
+    setTimeout(() => t.remove(), 4500);
+}
+
+/* ====================== Word filter ====================== */
+// Extend this list as needed. It is applied when sending AND when displaying.
+const BAD_WORDS = ["fuck", "shit", "bitch", "asshole", "cunt", "bastard"];
+const badRe = new RegExp(`(${BAD_WORDS.join("|")})`, "gi");
+const clean = t => String(t).replace(badRe, m => "*".repeat(m.length));
+
+/* ====================== Level rewards ====================== */
+const BASE_AVATARS = ["😀","😎","🤖","👾","🦊","🐱","🐶","🐼","🦄","🐲","👻","💀","🔥","⚡","🌟","🍕","🎮","🚀","🧙","🥷","🦖","🐸","🍄","🎯"];
+
+const AVATAR_TIERS = [
+    { lvl: 3, list: ["🦁", "🐙", "🦉", "🐝"] },
+    { lvl: 6, list: ["🐉", "🦅", "🧛", "🤠"] },
+    { lvl: 10, list: ["👑", "💎", "🌈", "🛸"] }
+];
+
+const AVATARS = [
+    ...BASE_AVATARS.map(a => ({ a, lvl: 1 })),
+    ...AVATAR_TIERS.flatMap(t => t.list.map(a => ({ a, lvl: t.lvl })))
+];
+
+const FRAMES = [
+    { id: "none", name: "None", lvl: 1 },
+    { id: "glow", name: "Glow", lvl: 4 },
+    { id: "double", name: "Double ring", lvl: 8 },
+    { id: "rainbow", name: "Rainbow", lvl: 15 }
+];
+
+const NAME_COLORS = [
+    { color: "", name: "Default", lvl: 1 },
+    { color: "#fbbf24", name: "Gold", lvl: 5 },
+    { color: "#f472b6", name: "Pink", lvl: 8 },
+    { color: "#22d3ee", name: "Cyan", lvl: 12 },
+    { color: "#a3e635", name: "Lime", lvl: 16 }
+];
+
+const COLORS = ["#5986da","#e0527a","#e08a3c","#3cb371","#9b59d0","#17a2b8","#d4b106","#7f8c9a"];
+
+const frameClass = id => (FRAMES.some(f => f.id === id) && id !== "none") ? `frame-${id}` : "";
+
+function avatarEl(p, small = false) {
+    return h("div", { class: `avatar ${small ? "sm " : ""}${frameClass(p.frame)}`, textContent: p.avatar || "😀" });
+}
+
+/* ====================== Stats / achievements ====================== */
+function getStats(p) {
+    const xp = (p.gamesPlayed || 0) * 5
+        + len(p.achievements) * 50
+        + (p.messagesSent || 0) * 2
+        + (p.bonusXp || 0);
+    return { xp, level: Math.floor(xp / 100) + 1, into: xp % 100 };
+}
+
+function liveStreak(p) {
+    const last = p.lastPlayDay || "";
+    return (last === dayStr() || last === yesterdayStr()) ? (p.streak || 0) : 0;
+}
+
+function dailyView(p) {
+    const same = p.dailyDay === dayStr();
+    return {
+        dailyPlays: same ? p.dailyPlays || 0 : 0,
+        dailyCats: same ? p.dailyCats || [] : [],
+        dailyRandom: same ? p.dailyRandom || 0 : 0,
+        done: same && !!p.dailyDone
+    };
+}
+
+const CHALLENGES = [
+    { id: "plays3", icon: "🎮", text: "Play 3 games", goal: 3, progress: d => d.dailyPlays },
+    { id: "cats2", icon: "🌈", text: "Play games from 2 different categories", goal: 2, progress: d => len(d.dailyCats) },
+    { id: "random1", icon: "🎲", text: "Use Random Game once", goal: 1, progress: d => d.dailyRandom }
+];
+
+function todaysChallenge() {
+    const d = new Date();
+    const n = Math.floor(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 86400000);
+    return CHALLENGES[n % CHALLENGES.length];
+}
+
+const CAT_ACH = ["Racing", "Shooter", "Horror", "Puzzle", "Platformer", "Sports"].map(cat => ({
+    id: `cat_${cat.toLowerCase()}`,
+    icon: icons[cat],
+    name: `${cat} Fan`,
+    desc: `Play 10 ${cat} games`,
+    goal: 10,
+    val: p => (p.catPlays && p.catPlays[cat]) || 0
+}));
+
+const ACHIEVEMENTS = [
+    { id: "first_play", icon: "🎮", name: "First Steps", desc: "Play your first game", goal: 1, val: p => p.gamesPlayed || 0 },
+    { id: "play_10", icon: "🕹️", name: "Getting Hooked", desc: "Play 10 games", goal: 10, val: p => p.gamesPlayed || 0 },
+    { id: "play_50", icon: "🔥", name: "Gamer", desc: "Play 50 games", goal: 50, val: p => p.gamesPlayed || 0 },
+    { id: "play_100", icon: "👑", name: "Legend", desc: "Play 100 games", goal: 100, val: p => p.gamesPlayed || 0 },
+    { id: "unique_10", icon: "🧭", name: "Explorer", desc: "Play 10 different games", goal: 10, val: p => len(p.playedIds) },
+    { id: "unique_25", icon: "🗺️", name: "Cartographer", desc: "Play 25 different games", goal: 25, val: p => len(p.playedIds) },
+    { id: "cats_5", icon: "🌈", name: "Well Rounded", desc: "Play games from 5 categories", goal: 5, val: p => len(p.playedCats) },
+    { id: "first_fav", icon: "⭐", name: "Bookmarked", desc: "Favorite a game", goal: 1, val: p => len(p.favorites) },
+    { id: "fav_10", icon: "💎", name: "Collector", desc: "Favorite 10 games", goal: 10, val: p => len(p.favorites) },
+    { id: "randomer", icon: "🎲", name: "Feeling Lucky", desc: "Use Random Game 5 times", goal: 5, val: p => p.randomPlays || 0 },
+    { id: "first_msg", icon: "💬", name: "Hello World", desc: "Send a chat message", goal: 1, val: p => p.messagesSent || 0 },
+    { id: "chat_25", icon: "🗣️", name: "Social Butterfly", desc: "Send 25 chat messages", goal: 25, val: p => p.messagesSent || 0 },
+    { id: "night_owl", icon: "🦉", name: "Night Owl", desc: "Play a game between midnight and 5 AM", goal: 1, val: p => p.nightPlays || 0 },
+    { id: "bio", icon: "✏️", name: "Make It Yours", desc: "Write a profile bio", goal: 1, val: p => (p.bio || "").trim() ? 1 : 0 },
+    { id: "streak_3", icon: "📆", name: "On a Roll", desc: "Reach a 3-day play streak", goal: 3, val: p => p.bestStreak || 0 },
+    { id: "streak_7", icon: "🔥", name: "Week Warrior", desc: "Reach a 7-day play streak", goal: 7, val: p => p.bestStreak || 0 },
+    { id: "streak_30", icon: "🌋", name: "Unstoppable", desc: "Reach a 30-day play streak", goal: 30, val: p => p.bestStreak || 0 },
+    { id: "daily_1", icon: "✅", name: "Daily Driver", desc: "Complete a daily challenge", goal: 1, val: p => p.dailyWins || 0 },
+    { id: "daily_7", icon: "🏅", name: "Challenger", desc: "Complete 7 daily challenges", goal: 7, val: p => p.dailyWins || 0 },
+    { id: "votes_10", icon: "👍", name: "Critic", desc: "Rate 10 games", goal: 10, val: p => p.votesCast || 0 },
+    { id: "friend_1", icon: "🤝", name: "Not Alone", desc: "Make your first friend", goal: 1, val: (p, c) => c.friends },
+    { id: "friend_5", icon: "🎉", name: "Popular", desc: "Have 5 friends", goal: 5, val: (p, c) => c.friends },
+    ...CAT_ACH,
+    { id: "marathon", icon: "🏃‍♂️", name: "Marathon", desc: "Play 25 games in one day", goal: 25, secret: true, val: p => dailyView(p).dailyPlays },
+    { id: "early_bird", icon: "🐦", name: "Early Bird", desc: "Play a game between 5 and 7 AM", goal: 1, secret: true, val: p => p.earlyPlays || 0 },
+    { id: "level_10", icon: "🌟", name: "Veteran", desc: "Reach level 10", goal: 10, secret: true, val: p => getStats(p).level }
+];
+
+function checkAchievements() {
+    if (!currentUser || !profile) return;
+
+    const ctx = { friends: friends.length };
+    const have = new Set(profile.achievements || []);
+    const fresh = ACHIEVEMENTS.filter(a =>
+        a.val(profile, ctx) >= a.goal && !have.has(a.id) && !pendingAch.has(a.id)
+    );
+
+    const ref = doc(db, "users", currentUser.uid);
+
+    if (!fresh.length) {
+        if ((profile.achCount || 0) !== have.size && !pendingAch.has("_count")) {
+            pendingAch.add("_count");
+            updateDoc(ref, { achCount: have.size })
+                .catch(() => {})
+                .finally(() => pendingAch.delete("_count"));
+        }
+        return;
+    }
+
+    fresh.forEach(a => pendingAch.add(a.id));
+
+    updateDoc(ref, {
+        achievements: arrayUnion(...fresh.map(a => a.id)),
+        achCount: have.size + fresh.length
+    }).then(() => {
+        fresh.forEach(a => toast(`🏆 Achievement unlocked: ${a.icon} ${a.name}`));
+        track("achievement_unlocked", { ids: fresh.map(a => a.id).join(",") });
+    }).catch(err => {
+        console.warn("Achievement save failed:", err);
+        fresh.forEach(a => pendingAch.delete(a.id));
+    });
+}
+
+/* ====================== Recording plays ====================== */
+const RECENT_KEY = "anderdingus-recent";
+
+function getRecent() {
+    if (currentUser && profile) return profile.recent || [];
+    try { return JSON.parse(localStorage.getItem(RECENT_KEY) || "[]"); }
+    catch { return []; }
+}
+
+function recordPlay(game, viaRandom) {
+    const key = gameKey(game);
+    const name = String(game.name).slice(0, 80);
+    const cat = game.category || "Other";
+
+    // Guests: recent list only, stored locally.
+    if (!currentUser || !profile) {
+        const recent = [{ k: key, n: name }, ...getRecent().filter(r => r.k !== key)].slice(0, 10);
+        localStorage.setItem(RECENT_KEY, JSON.stringify(recent));
+        renderRecent();
+        return;
+    }
+
+    const today = dayStr();
+    const hour = new Date().getHours();
+    const upd = {};
+
+    upd.gamesPlayed = increment(1);
+    upd.playedIds = arrayUnion(key);
+    upd.playedCats = arrayUnion(cat);
+    upd.lastPlayed = name;
+    upd.lastPlayedAt = serverTimestamp();
+    upd.recent = [{ k: key, n: name }, ...(profile.recent || []).filter(r => r.k !== key)].slice(0, 10);
+
+    if (viaRandom) upd.randomPlays = increment(1);
+    if (hour < 5) upd.nightPlays = increment(1);
+    else if (hour < 7) upd.earlyPlays = increment(1);
+
+    // Streak
+    const last = profile.lastPlayDay || "";
+    if (last !== today) {
+        const streak = last === yesterdayStr() ? (profile.streak || 0) + 1 : 1;
+        upd.streak = streak;
+        upd.lastPlayDay = today;
+        upd.bestStreak = Math.max(profile.bestStreak || 0, streak);
+    }
+
+    // Daily challenge
+    const dv = dailyView(profile);
+    const next = {
+        dailyPlays: dv.dailyPlays + 1,
+        dailyCats: [...new Set([...dv.dailyCats, cat])],
+        dailyRandom: dv.dailyRandom + (viaRandom ? 1 : 0)
+    };
+
+    upd.dailyDay = today;
+    upd.dailyPlays = next.dailyPlays;
+    upd.dailyCats = next.dailyCats;
+    upd.dailyRandom = next.dailyRandom;
+
+    const challenge = todaysChallenge();
+    const completedNow = !dv.done && challenge.progress(next) >= challenge.goal;
+    upd.dailyDone = dv.done || completedNow;
+
+    if (completedNow) {
+        upd.dailyWins = increment(1);
+        upd.bonusXp = increment(30);
+    }
+
+    const args = Object.entries(upd).flat();
+    args.push(new FieldPath("catPlays", cat), increment(1));
+
+    updateDoc(doc(db, "users", currentUser.uid), ...args)
+        .then(() => {
+            if (completedNow) toast("📅 Daily challenge complete! +30 XP");
+        })
+        .catch(err => console.warn("Could not record play:", err));
+
+    setDoc(doc(db, "gameStats", sk(game)), { name, plays: increment(1) }, { merge: true })
+        .catch(() => {});
+}
+
+/* ====================== Modal ====================== */
+const overlay = document.getElementById("overlay");
+const modalBody = document.getElementById("modalBody");
+
+function runCleanup() {
+    if (modalCleanup) {
+        try { modalCleanup(); } catch {}
+    }
+    modalCleanup = null;
+}
+
+function openModal(...content) {
+    runCleanup();
+    modalToken++;
+    modalRefresh = null;
+    modalBody.replaceChildren(...content);
+    overlay.hidden = false;
+    modalBody.parentElement.scrollTop = 0;
+}
+
+function closeModal() {
+    runCleanup();
+    modalToken++;
+    overlay.hidden = true;
+    modalBody.replaceChildren();
+    modalRefresh = null;
+}
+
+document.getElementById("modalClose").addEventListener("click", closeModal);
+overlay.addEventListener("click", e => { if (e.target === overlay) closeModal(); });
+document.addEventListener("keydown", e => { if (e.key === "Escape") closeModal(); });
+
+/* ====================== Auth UI ====================== */
+function friendly(e) {
+    const map = {
+        "auth/email-already-in-use": "That email is already registered.",
+        "auth/invalid-email": "That email address looks invalid.",
+        "auth/weak-password": "Password needs at least 6 characters.",
+        "auth/invalid-credential": "Wrong email or password.",
+        "auth/user-not-found": "Wrong email or password.",
+        "auth/wrong-password": "Wrong email or password.",
+        "auth/too-many-requests": "Too many attempts. Try again later.",
+        "auth/operation-not-allowed": "That sign-in method isn't enabled in the Firebase console yet.",
+        "auth/popup-blocked": "Your browser blocked the sign-in popup.",
+        "auth/unauthorized-domain": "Add this site's domain under Firebase Auth -> Settings -> Authorized domains.",
+        "permission-denied": "Firestore denied that request. Check your security rules."
+    };
+    return map[e.code] || e.message || "Something went wrong.";
+}
+
+function openAuth(mode = "login") {
+    const signup = mode === "signup";
+    const err = h("p", { class: "err" });
+
+    const username = h("input", { placeholder: "Username (3-20 letters/numbers/_)", maxLength: 20, autocomplete: "username" });
+    const email = h("input", { type: "email", placeholder: "Email", autocomplete: "email", required: true });
+    const pass = h("input", { type: "password", placeholder: "Password (6+ characters)", autocomplete: signup ? "new-password" : "current-password", required: true });
+    const submit = h("button", { class: "action", type: "submit", textContent: signup ? "Create account" : "Log in" });
+
+    const form = h("form", {
+        class: "form",
+        async onsubmit(e) {
+            e.preventDefault();
+            err.textContent = "";
+            submit.disabled = true;
+            try {
+                if (signup) await register(username.value, email.value.trim(), pass.value);
+                else await signInWithEmailAndPassword(auth, email.value.trim(), pass.value);
+                closeModal();
+            } catch (ex) {
+                err.textContent = friendly(ex);
+            } finally {
+                submit.disabled = false;
+            }
+        }
+    }, signup && username, email, pass, err, submit);
+
+    const forgot = signup ? null : h("button", {
+        class: "link", type: "button", textContent: "Forgot password?",
+        async onclick() {
+            err.textContent = "";
+            if (!email.value.trim()) {
+                err.textContent = "Type your email above first, then click Forgot password.";
+                return;
+            }
+            try {
+                await sendPasswordResetEmail(auth, email.value.trim());
+                toast("Password reset email sent. Check your inbox (and spam).");
+            } catch (ex) {
+                err.textContent = friendly(ex);
+            }
+        }
+    });
+
+    const google = h("button", {
+        class: "action ghost", type: "button", textContent: "🔵 Continue with Google",
+        async onclick() {
+            err.textContent = "";
+            try {
+                await signInWithPopup(auth, new GoogleAuthProvider());
+                closeModal();
+            } catch (ex) {
+                if (ex.code !== "auth/popup-closed-by-user" && ex.code !== "auth/cancelled-popup-request") {
+                    err.textContent = friendly(ex);
+                }
+            }
+        }
+    });
+
+    openModal(
+        h("h2", { textContent: signup ? "Create your account" : "Welcome back" }),
+        h("p", { class: "muted", textContent: "An account gives you a profile, cloud-saved favorites, achievements, friends and live chat." }),
+        google,
+        h("p", { class: "muted", textContent: "or use email" }),
+        form,
+        forgot,
+        h("hr"),
+        h("button", {
+            class: "action ghost small",
+            textContent: signup ? "I already have an account" : "Create a new account",
+            onclick: () => openAuth(signup ? "login" : "signup")
+        })
+    );
+}
+
+function defaultProfile(name) {
+    return {
+        username: name,
+        avatar: "😀",
+        frame: "none",
+        nameColor: "",
+        bio: "",
+        color: "#5986da",
+        favorites: [],
+        muted: [],
+        recent: [],
+        pinnedGames: [],
+        pinnedAch: [],
+        playedIds: [],
+        playedCats: [],
+        catPlays: {},
+        achievements: [],
+        achCount: 0,
+        gamesPlayed: 0,
+        randomPlays: 0,
+        nightPlays: 0,
+        earlyPlays: 0,
+        messagesSent: 0,
+        votesCast: 0,
+        streak: 0,
+        bestStreak: 0,
+        lastPlayDay: "",
+        dailyDay: "",
+        dailyPlays: 0,
+        dailyCats: [],
+        dailyRandom: 0,
+        dailyDone: false,
+        dailyWins: 0,
+        bonusXp: 0,
+        lastPlayed: "",
+        lastSeen: serverTimestamp(),
+        createdAt: serverTimestamp()
+    };
+}
+
+async function claimProfile(uid, rawName) {
+    const name = rawName.trim();
+    if (!/^[A-Za-z0-9_]{3,20}$/.test(name)) {
+        throw new Error("Username must be 3-20 letters, numbers or underscores.");
+    }
+
+    await runTransaction(db, async tx => {
+        const nameRef = doc(db, "usernames", name.toLowerCase());
+        if ((await tx.get(nameRef)).exists()) throw new Error("That username is taken.");
+
+        tx.set(nameRef, { uid });
+        tx.set(doc(db, "users", uid), defaultProfile(name));
+    });
+}
+
+async function register(rawName, email, password) {
+    const name = rawName.trim();
+    if (!/^[A-Za-z0-9_]{3,20}$/.test(name)) {
+        throw new Error("Username must be 3-20 letters, numbers or underscores.");
+    }
+
+    registering = true;
+    try {
+        const cred = await createUserWithEmailAndPassword(auth, email, password);
+        try {
+            await claimProfile(cred.user.uid, name);
+        } catch (ex) {
+            await deleteUser(cred.user).catch(() => {});
+            throw ex;
+        }
+    } finally {
+        registering = false;
+    }
+}
+
+// For accounts without a profile yet (e.g. first Google sign-in).
+function openUsernamePrompt() {
+    const user = currentUser;
+    if (!user) return;
+
+    const suggestion = (user.displayName || (user.email || "").split("@")[0] || "")
+        .replace(/[^A-Za-z0-9_]/g, "").slice(0, 20);
+
+    const err = h("p", { class: "err" });
+    const input = h("input", { placeholder: "Pick a username", maxLength: 20, value: suggestion });
+    const submit = h("button", { class: "action", type: "submit", textContent: "Continue" });
+
+    openModal(
+        h("h2", { textContent: "Choose a username" }),
+        h("p", { class: "muted", textContent: "This is how other players will see you. It can't be changed later." }),
+        h("form", {
+            class: "form",
+            async onsubmit(e) {
+                e.preventDefault();
+                err.textContent = "";
+                submit.disabled = true;
+                try {
+                    await claimProfile(user.uid, input.value);
+                    closeModal();
+                } catch (ex) {
+                    err.textContent = friendly(ex);
+                } finally {
+                    submit.disabled = false;
+                }
+            }
+        }, input, err, h("div", { class: "row-btns" },
+            submit,
+            btn("Cancel", async () => { await signOut(auth); closeModal(); })
+        ))
+    );
+}
+
+/* ====================== Presence ====================== */
+function presenceText(p) {
+    const now = Date.now();
+    const seen = p.lastSeen?.toMillis?.() || 0;
+    const played = p.lastPlayedAt?.toMillis?.() || 0;
+
+    if (p.lastPlayed && now - played < 10 * 60000 && now - seen < 5 * 60000) {
+        return { online: true, text: `Playing ${p.lastPlayed}` };
+    }
+    if (now - seen < 5 * 60000) return { online: true, text: "Online" };
+
+    if (seen) {
+        const m = Math.round((now - seen) / 60000);
+        const text = m < 60 ? `Seen ${m}m ago`
+            : m < 1440 ? `Seen ${Math.round(m / 60)}h ago`
+            : `Seen ${Math.round(m / 1440)}d ago`;
+        return { online: false, text };
+    }
+    return { online: false, text: "Offline" };
+}
+
+function startHeartbeat() {
+    stopHeartbeat();
+    const beat = () => {
+        if (currentUser && profile) {
+            updateDoc(doc(db, "users", currentUser.uid), { lastSeen: serverTimestamp() }).catch(() => {});
+        }
+    };
+    beat();
+    heartbeat = setInterval(beat, 2 * 60000);
+}
+
+function stopHeartbeat() {
+    if (heartbeat) clearInterval(heartbeat);
+    heartbeat = null;
+}
+
+/* ====================== Profiles ====================== */
+async function openProfile(uid) {
+    const own = currentUser && uid === currentUser.uid;
+    let p = own ? profile : null;
+
+    if (!own) {
+        try {
+            const snap = await getDoc(doc(db, "users", uid));
+            p = snap.exists() ? snap.data() : null;
+        } catch (ex) {
+            toast(friendly(ex));
+            return;
+        }
+    }
+
+    if (!p) {
+        toast("Profile not found.");
+        return;
+    }
+
+    const s = getStats(p);
+    const unlockedIds = new Set(p.achievements || []);
+    const unlocked = ACHIEVEMENTS.filter(a => unlockedIds.has(a.id));
+    const visibleTotal = ACHIEVEMENTS.filter(a => !a.secret || unlockedIds.has(a.id)).length;
+    const pres = presenceText(p);
+
+    const showcaseGames = (p.pinnedGames || []).slice(0, 3);
+    const showcaseAch = (p.pinnedAch || [])
+        .map(id => ACHIEVEMENTS.find(a => a.id === id))
+        .filter(a => a && unlockedIds.has(a.id))
+        .slice(0, 3);
+
+    const actions = h("div", { class: "row-btns" });
+
+    if (currentUser && !own) {
+        const isFriend = friends.some(f => f.uid === uid);
+        if (isFriend) {
+            actions.append(
+                btn("💬 Message", () => openDM(uid)),
+                btn("Remove friend", async () => { await removeFriend(uid); openProfile(uid); })
+            );
+        } else {
+            actions.append(btn("➕ Add friend", async () => toast(await sendRequest(uid))));
+        }
+
+        const muted = (profile?.muted || []).includes(uid);
+        actions.append(btn(muted ? "🔊 Unmute" : "🔇 Mute", async () => {
+            await toggleMute(uid);
+            openProfile(uid);
+        }));
+    }
+
+    const view = h("div", { style: `--accent:${p.color || "#5986da"}` },
+        h("div", { class: "profile-head" },
+            avatarEl(p),
+            h("div", { style: "flex:1;min-width:0" },
+                h("h2", { textContent: p.username }),
+                h("div", { class: "muted", textContent: `Level ${s.level} • ${s.xp} XP` }),
+                h("div", { class: "xpbar" }, h("div", { style: `width:${s.into}%` })),
+                h("div", { class: "muted", style: "margin-top:6px" },
+                    h("span", { class: "dot" + (pres.online ? " on" : "") }), pres.text)
+            )
+        ),
+        p.bio ? h("p", { textContent: p.bio, style: "overflow-wrap:anywhere" }) : h("p", { class: "muted", textContent: "No bio yet." }),
+        actions,
+        h("div", { class: "stat-grid" },
+            stat(p.gamesPlayed || 0, "Games played"),
+            stat(len(p.playedIds), "Unique games"),
+            stat(len(p.favorites), "Favorites"),
+            stat(p.messagesSent || 0, "Messages"),
+            stat(`${liveStreak(p)}🔥`, "Streak"),
+            stat(p.bestStreak || 0, "Best streak"),
+            stat(`${unlocked.length}/${visibleTotal}`, "Achievements")
+        ),
+        (showcaseGames.length || showcaseAch.length) ? h("div", { class: "showcase" },
+            h("h4", { textContent: "📌 Showcase" }),
+            h("div", { class: "items" },
+                showcaseGames.map(g => h("button", {
+                    class: "chip", textContent: `🎮 ${g.n}`,
+                    onclick() {
+                        const game = allGames.find(x => gameKey(x) === g.k);
+                        if (game) launchGame(game);
+                        else toast("That game isn't available right now.");
+                    }
+                })),
+                showcaseAch.map(a => h("span", { class: "chip", textContent: `${a.icon} ${a.name}` }))
+            )
+        ) : null,
+        p.lastPlayed ? h("p", { class: "muted", textContent: `Last played: ${p.lastPlayed}` }) : null,
+        h("div", { class: "badges" }, unlocked.map(a => h("span", { title: a.name, textContent: a.icon })))
+    );
+
+    const parts = [view];
+    if (own) parts.push(h("hr"), editForm(p));
+
+    openModal(...parts);
+}
+
+function stat(value, label) {
+    return h("div", { class: "stat" }, h("b", { textContent: String(value) }), h("span", { textContent: label }));
+}
+
+function candidateGames(p) {
+    const out = new Map();
+    (p.recent || []).forEach(r => out.set(r.k, r.n));
+    (p.favorites || []).forEach(id => {
+        const g = allGames.find(x => gameKey(x) === id || String(x.id) === String(id));
+        if (g) out.set(gameKey(g), g.name);
+    });
+    return out;
+}
+
+function editForm(p) {
+    const level = getStats(p).level;
+    const unlockedIds = new Set(p.achievements || []);
+
+    let avatar = p.avatar || "😀";
+    let color = p.color || "#5986da";
+    let frame = p.frame || "none";
+    let nameColor = p.nameColor || "";
+    let pinnedGames = (p.pinnedGames || []).map(g => g.k);
+    let pinnedAch = [...(p.pinnedAch || [])];
+
+    const names = candidateGames(p);
+
+    const avatarPicker = h("div", { class: "picker" });
+    const colorPicker = h("div", { class: "picker colors" });
+    const framePicker = h("div", { class: "picker text" });
+    const namePicker = h("div", { class: "picker colors" });
+    const gamePicker = h("div", { class: "picker text" });
+    const achPicker = h("div", { class: "picker text" });
+
+    const toggle = (arr, val, max) => {
+        const i = arr.indexOf(val);
+        if (i >= 0) arr.splice(i, 1);
+        else if (arr.length < max) arr.push(val);
+    };
+
+    const render = () => {
+        avatarPicker.replaceChildren(...AVATARS.map(({ a, lvl }) => h("button", {
+            type: "button", textContent: a, class: a === avatar ? "sel" : "",
+            disabled: level < lvl, title: level < lvl ? `Unlocks at level ${lvl}` : "",
+            onclick() { avatar = a; render(); }
+        })));
+
+        colorPicker.replaceChildren(...COLORS.map(c => h("button", {
+            type: "button", style: `background:${c}`, class: c === color ? "sel" : "",
+            onclick() { color = c; render(); }
+        })));
+
+        framePicker.replaceChildren(...FRAMES.map(f => h("button", {
+            type: "button", textContent: level < f.lvl ? `🔒 ${f.name} (Lv ${f.lvl})` : f.name,
+            class: f.id === frame ? "sel" : "", disabled: level < f.lvl,
+            onclick() { frame = f.id; render(); }
+        })));
+
+        namePicker.replaceChildren(...NAME_COLORS.map(n => h("button", {
+            type: "button", style: n.color ? `background:${n.color}` : "background:#fff",
+            class: n.color === nameColor ? "sel" : "", disabled: level < n.lvl,
+            title: level < n.lvl ? `${n.name}: unlocks at level ${n.lvl}` : n.name,
+            onclick() { nameColor = n.color; render(); }
+        })));
+
+        gamePicker.replaceChildren(...(names.size ? [...names.entries()].slice(0, 30).map(([k, n]) => h("button", {
+            type: "button", textContent: n, class: pinnedGames.includes(k) ? "sel" : "",
+            onclick() { toggle(pinnedGames, k, 3); render(); }
+        })) : [h("span", { class: "muted", textContent: "Play or favorite some games first." })]));
+
+        const unlockedList = ACHIEVEMENTS.filter(a => unlockedIds.has(a.id));
+        achPicker.replaceChildren(...(unlockedList.length ? unlockedList.map(a => h("button", {
+            type: "button", textContent: `${a.icon} ${a.name}`, class: pinnedAch.includes(a.id) ? "sel" : "",
+            onclick() { toggle(pinnedAch, a.id, 3); render(); }
+        })) : [h("span", { class: "muted", textContent: "Unlock an achievement first." })]));
+    };
+    render();
+
+    const bio = h("textarea", { maxLength: 160, placeholder: "Tell people about yourself (160 chars max)", value: p.bio || "" });
+    const err = h("p", { class: "err" });
+
+    return h("form", {
+        class: "form",
+        async onsubmit(e) {
+            e.preventDefault();
+            err.textContent = "";
+            try {
+                await updateDoc(doc(db, "users", currentUser.uid), {
+                    avatar, color, frame, nameColor,
+                    bio: bio.value.trim().slice(0, 160),
+                    pinnedGames: pinnedGames.map(k => ({ k, n: String(names.get(k) || k).slice(0, 80) })),
+                    pinnedAch
+                });
+                toast("Profile saved!");
+                closeModal();
+            } catch (ex) {
+                err.textContent = friendly(ex);
+            }
+        }
+    },
+        h("strong", { textContent: `Edit profile (Level ${level})` }),
+        h("span", { class: "muted", textContent: "Avatar — more unlock as you level up" }), avatarPicker,
+        h("span", { class: "muted", textContent: "Theme color" }), colorPicker,
+        h("span", { class: "muted", textContent: "Avatar frame" }), framePicker,
+        h("span", { class: "muted", textContent: "Chat name color" }), namePicker,
+        h("span", { class: "muted", textContent: "Bio" }), bio,
+        h("span", { class: "muted", textContent: "Showcase games (up to 3)" }), gamePicker,
+        h("span", { class: "muted", textContent: "Showcase achievements (up to 3)" }), achPicker,
+        err,
+        h("div", { class: "row-btns" },
+            h("button", { class: "action", type: "submit", textContent: "Save" }),
+            isAdmin ? btn("🛡️ Reports", openReports) : null,
+            h("button", {
+                class: "action ghost", type: "button", textContent: "Log out",
+                async onclick() { await signOut(auth); closeModal(); }
+            })
+        )
+    );
+}
+
+/* ====================== Achievements modal ====================== */
+function openAchievements() {
+    openModal();
+
+    const render = () => {
+        const p = profile || {};
+        const ctx = { friends: friends.length };
+        const have = new Set(p.achievements || []);
+        const visible = ACHIEVEMENTS.filter(a => !a.secret || have.has(a.id));
+        const secretsLeft = ACHIEVEMENTS.filter(a => a.secret && !have.has(a.id)).length;
+
+        const list = visible.map(a => {
+            const v = Math.min(a.val(p, ctx), a.goal);
+            const done = have.has(a.id);
+            return h("div", { class: "ach" + (done ? " done" : "") },
+                h("div", { class: "icon", textContent: a.icon }),
+                h("div", { class: "info" },
+                    h("b", { textContent: a.name }), h("br"),
+                    h("small", { textContent: a.desc }),
+                    h("div", { class: "progress" }, h("div", { style: `width:${(v / a.goal) * 100}%` }))
+                ),
+                h("div", { textContent: done ? "✅" : `${v}/${a.goal}` })
+            );
+        });
+
+        modalBody.replaceChildren(
+            h("h2", { textContent: "🏆 Achievements" }),
+            currentUser
+                ? h("p", { class: "muted", textContent: `${have.size} of ${ACHIEVEMENTS.length} unlocked` })
+                : h("p", { class: "muted", textContent: "Log in to start earning achievements and XP!" }),
+            ...list,
+            secretsLeft ? h("div", { class: "ach" },
+                h("div", { class: "icon", textContent: "❓" }),
+                h("div", { class: "info" }, h("b", { textContent: `${secretsLeft} secret achievement${secretsLeft > 1 ? "s" : ""}` }), h("br"), h("small", { textContent: "Keep playing to discover them..." }))
+            ) : null,
+            currentUser ? null : h("button", { class: "action", textContent: "Log in / Sign up", onclick: () => openAuth("signup") })
+        );
+    };
+
+    render();
+    modalRefresh = render;
+}
+
+/* ====================== Leaderboards ====================== */
+const BOARDS = [
+    { f: "gamesPlayed", t: "🎮 Games played" },
+    { f: "achCount", t: "🏆 Achievements" },
+    { f: "bestStreak", t: "🔥 Best streak" },
+    { f: "messagesSent", t: "💬 Messages" }
+];
+
+function openLeaderboards() {
+    if (!currentUser) {
+        openAuth("login");
+        return;
+    }
+
+    const list = h("div");
+    const tabs = h("div", { class: "tabs" });
+
+    openModal(h("h2", { textContent: "📊 Leaderboards" }), tabs, list,
+        h("p", { class: "muted", textContent: "Top 20 players. Stats are tracked in your browser, so treat rankings as friendly fun." }));
+
+    const token = modalToken;
+
+    const load = async board => {
+        tabs.replaceChildren(...BOARDS.map(b => h("button", {
+            class: "chip" + (b.f === board.f ? " sel" : ""), textContent: b.t, onclick: () => load(b)
+        })));
+        list.replaceChildren(h("p", { class: "muted", textContent: "Loading..." }));
+
+        try {
+            const snap = await getDocs(query(collection(db, "users"), orderBy(board.f, "desc"), limit(20)));
+            if (token !== modalToken) return;
+
+            const rows = snap.docs
+                .map(d => ({ uid: d.id, ...d.data() }))
+                .filter(u => (u[board.f] || 0) > 0);
+
+            list.replaceChildren(...(rows.length ? rows.map((u, i) => h("div", { class: "item" },
+                h("div", { class: "rank", textContent: i < 3 ? ["🥇", "🥈", "🥉"][i] : String(i + 1) }),
+                h("div", { textContent: u.avatar || "😀", style: "font-size:24px" }),
+                h("div", { class: "grow" }, h("button", { class: "link", textContent: u.username, onclick: () => openProfile(u.uid) })),
+                h("div", { class: "value", textContent: String(u[board.f]) })
+            )) : [h("p", { class: "muted", textContent: "Nobody on the board yet. Be the first!" })]));
+        } catch (ex) {
+            if (token === modalToken) list.replaceChildren(h("p", { class: "err", textContent: friendly(ex) }));
+        }
+    };
+
+    load(BOARDS[0]);
+}
+
+/* ====================== Friends ====================== */
+async function loadProfiles(uids) {
+    await Promise.all(uids.map(async u => {
+        const c = profCache.get(u);
+        if (c && Date.now() - c.at < 20000) return;
+        try {
+            const s = await getDoc(doc(db, "users", u));
+            profCache.set(u, { data: s.exists() ? s.data() : null, at: Date.now() });
+        } catch {}
+    }));
+}
+
+async function sendRequest(uid) {
+    if (!currentUser || !profile) return "Log in first.";
+    if (uid === currentUser.uid) return "That's you!";
+    if (friends.some(f => f.uid === uid)) return "You're already friends.";
+
+    const reverse = incoming.find(r => r.from === uid);
+    if (reverse) {
+        await acceptRequest(reverse);
+        return "They had already sent you a request, so you're now friends!";
+    }
+
+    const id = `${currentUser.uid}_${uid}`;
+
+    try {
+        const existing = await getDoc(doc(db, "friendRequests", id));
+        if (existing.exists()) return "Request already sent.";
+
+        await setDoc(doc(db, "friendRequests", id), {
+            from: currentUser.uid,
+            to: uid,
+            fromName: profile.username,
+            status: "pending",
+            createdAt: serverTimestamp()
+        });
+        return "Friend request sent!";
+    } catch (ex) {
+        return friendly(ex);
+    }
+}
+
+async function acceptRequest(r) {
+    try {
+        await setDoc(doc(db, "users", currentUser.uid, "friends", r.from), {
+            uid: r.from,
+            since: serverTimestamp()
+        });
+        await updateDoc(doc(db, "friendRequests", r.id), { status: "accepted" });
+        toast(`You and ${r.fromName} are now friends!`);
+    } catch (ex) {
+        toast(friendly(ex));
+    }
+}
+
+async function declineRequest(r) {
+    try { await deleteDoc(doc(db, "friendRequests", r.id)); }
+    catch (ex) { toast(friendly(ex)); }
+}
+
+async function removeFriend(uid) {
+    try {
+        await deleteDoc(doc(db, "users", currentUser.uid, "friends", uid));
+        await deleteDoc(doc(db, "users", uid, "friends", currentUser.uid)).catch(() => {});
+        toast("Friend removed.");
+    } catch (ex) {
+        toast(friendly(ex));
+    }
+}
+
+async function toggleMute(uid) {
+    const muted = (profile?.muted || []).includes(uid);
+    try {
+        await updateDoc(doc(db, "users", currentUser.uid), {
+            muted: muted ? arrayRemove(uid) : arrayUnion(uid)
+        });
+        toast(muted ? "Unmuted." : "Muted. Their chat messages are now hidden.");
+    } catch (ex) {
+        toast(friendly(ex));
+    }
+}
+
+function openFriends() {
+    if (!currentUser || !profile) {
+        openAuth("login");
+        return;
+    }
+
+    const list = h("div");
+    const err = h("p", { class: "err" });
+    const input = h("input", { placeholder: "Add a friend by username", maxLength: 20 });
+
+    const addForm = h("form", {
+        class: "form row",
+        async onsubmit(e) {
+            e.preventDefault();
+            err.textContent = "";
+            const name = input.value.trim().toLowerCase();
+            if (!name) return;
+
+            try {
+                const snap = await getDoc(doc(db, "usernames", name));
+                if (!snap.exists()) {
+                    err.textContent = "No player with that username.";
+                    return;
+                }
+                const msg = await sendRequest(snap.data().uid);
+                toast(msg);
+                input.value = "";
+            } catch (ex) {
+                err.textContent = friendly(ex);
+            }
+        }
+    }, input, h("button", { class: "action small", type: "submit", textContent: "Add" }));
+
+    openModal(h("h2", { textContent: "👥 Friends" }), addForm, err, list);
+    const token = modalToken;
+
+    const render = async () => {
+        await loadProfiles(friends.map(f => f.uid));
+        if (token !== modalToken) return;
+
+        const reqRows = incoming.map(r => h("div", { class: "item" },
+            h("div", { class: "grow" }, h("b", { textContent: r.fromName }), h("div", { class: "muted", textContent: "wants to be your friend" })),
+            btn("Accept", () => acceptRequest(r), "action small"),
+            btn("Decline", () => declineRequest(r))
+        ));
+
+        const friendRows = friends.map(f => {
+            const p = profCache.get(f.uid)?.data;
+            if (!p) return h("div", { class: "item" }, h("div", { class: "grow muted", textContent: "Loading..." }));
+            const pres = presenceText(p);
+
+            return h("div", { class: "item" },
+                avatarEl(p, true),
+                h("div", { class: "grow" },
+                    h("button", { class: "link", textContent: p.username, onclick: () => openProfile(f.uid) }),
+                    h("div", { class: "muted" }, h("span", { class: "dot" + (pres.online ? " on" : "") }), pres.text)
+                ),
+                btn("💬", () => openDM(f.uid))
+            );
+        });
+
+        list.replaceChildren(
+            incoming.length ? h("h3", { textContent: `Requests (${incoming.length})` }) : null,
+            ...reqRows,
+            h("h3", { textContent: `Friends (${friends.length})` }),
+            ...(friendRows.length ? friendRows : [h("p", { class: "muted", textContent: "No friends yet. Add someone by username, or click a name in chat." })])
+        );
+    };
+
+    render();
+    modalRefresh = render;
+
+    const iv = setInterval(render, 30000);
+    modalCleanup = () => clearInterval(iv);
+}
+
+/* ====================== Direct messages ====================== */
+let lastDm = 0;
+
+function openDM(fuid) {
+    if (!currentUser || !profile) return;
+
+    const me = currentUser.uid;
+    const tid = [me, fuid].sort().join("_");
+
+    const box = h("div", { class: "dm-box" });
+    const input = h("input", { placeholder: "Message...", maxLength: 500, autocomplete: "off" });
+    const title = h("h2", { textContent: "Direct message" });
+
+    const form = h("form", {
+        class: "form row",
+        async onsubmit(e) {
+            e.preventDefault();
+            const text = clean(input.value.trim().slice(0, 500));
+            if (!text) return;
+
+            if (Date.now() - lastDm < 1000) {
+                toast("Slow down a little!");
+                return;
+            }
+
+            lastDm = Date.now();
+            input.value = "";
+
+            try {
+                await addDoc(collection(db, "dms", tid, "messages"), {
+                    from: me, text, createdAt: serverTimestamp()
+                });
+            } catch (ex) {
+                toast(friendly(ex));
+                input.value = text;
+            }
+        }
+    }, input, h("button", { class: "action small", type: "submit", textContent: "Send" }));
+
+    openModal(
+        h("div", { class: "row-btns", style: "margin-top:0" }, btn("← Friends", openFriends)),
+        title, box, form
+    );
+
+    loadProfiles([fuid]).then(() => {
+        const p = profCache.get(fuid)?.data;
+        if (p) title.textContent = `${p.avatar || "😀"} ${p.username}`;
+    });
+
+    const q = query(collection(db, "dms", tid, "messages"), orderBy("createdAt", "desc"), limit(50));
+
+    const unsub = onSnapshot(q, snap => {
+        const msgs = snap.docs.map(d => d.data()).reverse();
+        box.replaceChildren(...msgs.map(m => h("div", {
+            class: "dm" + (m.from === me ? " mine" : ""), textContent: clean(m.text)
+        })));
+        box.scrollTop = box.scrollHeight;
+    }, err => {
+        box.replaceChildren(h("p", { class: "err", textContent: friendly(err) }));
+    });
+
+    modalCleanup = unsub;
+    input.focus();
+}
+
+/* ====================== Live chat ====================== */
+const chatEl = document.getElementById("chat");
+const chatMessages = document.getElementById("chatMessages");
+const chatForm = document.getElementById("chatForm");
+const chatInput = document.getElementById("chatInput");
+const chatBadge = document.getElementById("chatBadge");
+
+let unread = 0;
+let chatFirst = true;
+let lastSent = 0;
+let chatDocs = [];
+
+const chatOpen = () => chatEl.classList.contains("open");
+
+function setBadge() {
+    chatBadge.hidden = unread === 0;
+    chatBadge.textContent = unread > 9 ? "9+" : String(unread);
+}
+
+function toggleChat(force) {
+    const open = force ?? !chatOpen();
+    const chatButton = document.getElementById("chatBtn");
+
+    if (!open && chatEl.contains(document.activeElement)) chatButton.focus();
+    chatEl.classList.toggle("open", open);
+    chatEl.inert = !open;
+    chatButton.setAttribute("aria-expanded", String(open));
+
+    if (open) {
+        unread = 0;
+        setBadge();
+        chatMessages.scrollTop = chatMessages.scrollHeight;
+        if (currentUser) chatInput.focus();
+    }
+}
+
+function renderChatLoggedOut() {
+    chatMessages.replaceChildren(h("div", { class: "chat-login" },
+        h("p", { textContent: "Log in to read and send messages in the global chat." }),
+        h("button", { class: "action", textContent: "Log in / Sign up", onclick: () => openAuth("login") })
+    ));
+    chatForm.hidden = true;
+}
+
+async function reportMessage(m) {
+    if (!confirm(`Report this message from ${m.username}?`)) return;
+
+    try {
+        await addDoc(collection(db, "reports"), {
+            reporter: currentUser.uid,
+            reportedUid: m.uid,
+            reportedName: String(m.username || "").slice(0, 20),
+            messageId: m.id,
+            text: String(m.text || "").slice(0, 300),
+            createdAt: serverTimestamp()
+        });
+        toast("Thanks, the message was reported.");
+    } catch (ex) {
+        toast(friendly(ex));
+    }
+}
+
+async function adminDeleteMessage(id) {
+    try {
+        await deleteDoc(doc(db, "chat", id));
+    } catch (ex) {
+        toast(friendly(ex));
+    }
+}
+
+function messageEl(m) {
+    const own = currentUser && m.uid === currentUser.uid;
+    const time = m.createdAt?.toDate
+        ? m.createdAt.toDate().toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })
+        : "sending...";
+
+    const nc = NAME_COLORS.find(c => c.color && c.color === m.nameColor);
+
+    const tools = h("span", { class: "tools" },
+        (!own && currentUser) ? h("button", { title: "Report", textContent: "🚩", onclick: () => reportMessage(m) }) : null,
+        isAdmin ? h("button", { title: "Delete (admin)", textContent: "🗑️", onclick: () => adminDeleteMessage(m.id) }) : null
+    );
+
+    return h("div", { class: "msg" + (own ? " own" : "") },
+        h("div", { class: "avatar-sm", textContent: m.avatar || "😀" }),
+        h("div", { class: "body" },
+            h("div", { class: "meta" },
+                h("button", {
+                    class: "name", textContent: m.username || "?",
+                    style: nc ? `color:${nc.color}` : "",
+                    onclick: () => openProfile(m.uid)
+                }),
+                ` • ${time} `,
+                tools
+            ),
+            h("div", { class: "text", textContent: clean(m.text) })
+        )
+    );
+}
+
+function renderChat() {
+    if (!currentUser) return;
+
+    const muted = new Set(profile?.muted || []);
+    const nearBottom =
+        chatMessages.scrollHeight - chatMessages.scrollTop - chatMessages.clientHeight < 80;
+
+    const msgs = chatDocs.filter(m => !muted.has(m.uid));
+
+    chatMessages.replaceChildren(...(msgs.length
+        ? msgs.map(messageEl)
+        : [h("p", { class: "muted", textContent: "No messages yet. Say hi!" })]));
+
+    if (nearBottom || chatFirst) chatMessages.scrollTop = chatMessages.scrollHeight;
+}
+
+function startChat() {
+    chatFirst = true;
+    chatDocs = [];
+    chatForm.hidden = false;
+    chatMessages.replaceChildren(h("p", { class: "muted", textContent: "Loading chat..." }));
+
+    const q = query(collection(db, "chat"), orderBy("createdAt", "desc"), limit(50));
+
+    unsubs.push(onSnapshot(q, snap => {
+        chatDocs = snap.docs.map(d => ({ id: d.id, ...d.data() })).reverse();
+        renderChat();
+
+        if (!chatFirst && !chatOpen()) {
+            const muted = new Set(profile?.muted || []);
+            snap.docChanges().forEach(c => {
+                const m = c.doc.data();
+                if (c.type === "added" && !c.doc.metadata.hasPendingWrites && m.uid !== currentUser?.uid && !muted.has(m.uid)) {
+                    unread++;
+                }
+            });
+            setBadge();
+        }
+
+        chatFirst = false;
+    }, err => {
+        chatMessages.replaceChildren(h("p", { class: "err", textContent: friendly(err) }));
+    }));
+}
+
+chatForm.addEventListener("submit", async e => {
+    e.preventDefault();
+
+    const text = clean(chatInput.value.trim().slice(0, 300));
+    if (!text || !currentUser || !profile) return;
+
+    if (Date.now() - lastSent < 2000) {
+        toast("Slow down a little!");
+        return;
+    }
+
+    lastSent = Date.now();
+    chatInput.value = "";
+
+    const msg = {
+        uid: currentUser.uid,
+        username: profile.username,
+        avatar: profile.avatar || "😀",
+        text,
+        createdAt: serverTimestamp()
+    };
+
+    if (profile.nameColor) msg.nameColor = profile.nameColor;
+
+    try {
+        await addDoc(collection(db, "chat"), msg);
+        updateDoc(doc(db, "users", currentUser.uid), { messagesSent: increment(1) }).catch(() => {});
+    } catch (ex) {
+        toast(friendly(ex));
+        chatInput.value = text;
+    }
+});
+
+/* ====================== Admin: reports ====================== */
+async function openReports() {
+    const list = h("div");
+    openModal(h("h2", { textContent: "🛡️ Reports" }), list);
+    const token = modalToken;
+
+    try {
+        const snap = await getDocs(query(collection(db, "reports"), orderBy("createdAt", "desc"), limit(50)));
+        if (token !== modalToken) return;
+
+        if (snap.empty) {
+            list.replaceChildren(h("p", { class: "muted", textContent: "No reports. All quiet." }));
+            return;
+        }
+
+        list.replaceChildren(...snap.docs.map(d => {
+            const r = d.data();
+            const row = h("div", { class: "item" },
+                h("div", { class: "grow" },
+                    h("b", { textContent: r.reportedName }),
+                    h("div", { class: "muted", textContent: r.text })
+                ),
+                btn("Delete msg", async () => {
+                    await adminDeleteMessage(r.messageId);
+                    await deleteDoc(doc(db, "reports", d.id)).catch(() => {});
+                    row.remove();
+                }, "action small danger"),
+                btn("Dismiss", async () => {
+                    await deleteDoc(doc(db, "reports", d.id)).catch(() => {});
+                    row.remove();
+                })
+            );
+            return row;
+        }));
+    } catch (ex) {
+        list.replaceChildren(h("p", { class: "err", textContent: friendly(ex) }));
+    }
+}
+
+/* ====================== Daily bar / recent row ====================== */
+const dailyBar = document.getElementById("dailyBar");
+
+function renderDaily() {
+    if (!currentUser || !profile) {
+        dailyBar.classList.remove("done");
+        dailyBar.replaceChildren(
+            h("span", { textContent: "📅 Log in to track daily challenges, streaks and XP." }),
+            btn("Log in", () => openAuth("login"), "action small")
+        );
+        return;
+    }
+
+    const ch = todaysChallenge();
+    const dv = dailyView(profile);
+    const prog = Math.min(ch.progress(dv), ch.goal);
+    const streak = liveStreak(profile);
+
+    dailyBar.classList.toggle("done", dv.done);
+    dailyBar.replaceChildren(
+        h("span", { textContent: `${ch.icon} Daily: ${ch.text}` }),
+        dv.done
+            ? h("b", { textContent: "✅ Done! (+30 XP)" })
+            : h("span", {}, h("b", { textContent: `${prog}/${ch.goal}` }),
+                h("div", { class: "progress" }, h("div", { style: `width:${(prog / ch.goal) * 100}%` }))),
+        h("span", { textContent: `🔥 Streak: ${streak} day${streak === 1 ? "" : "s"}` })
+    );
+}
+
+function renderRecent() {
+    const section = document.getElementById("recent");
+    const row = document.getElementById("recentRow");
+    const recent = getRecent();
+
+    section.hidden = recent.length === 0;
+
+    row.replaceChildren(...recent.map(r => {
+        const game = allGames.find(g => gameKey(g) === r.k);
+        return h("button", {
+            class: "chip",
+            textContent: `${icons[game?.category] || "🎮"} ${r.n}`,
+            onclick() {
+                if (game) launchGame(game);
+                else toast("That game isn't available right now.");
+            }
+        });
+    }));
+}
+
+/* ====================== Top bar buttons ====================== */
+const accountBtn = document.getElementById("accountBtn");
+const friendBadge = document.getElementById("friendBadge");
+
+function renderAccountButton() {
+    if (currentUser && profile) {
+        accountBtn.textContent = `${profile.avatar || "😀"} ${profile.username}`;
+    } else if (currentUser) {
+        accountBtn.textContent = "Finish setup";
+    } else {
+        accountBtn.textContent = "Log in";
+    }
+}
+
+function renderFriendBadge() {
+    friendBadge.hidden = incoming.length === 0;
+    friendBadge.textContent = String(incoming.length);
+}
+
+accountBtn.addEventListener("click", () => {
+    if (currentUser && profile) openProfile(currentUser.uid);
+    else if (currentUser) openUsernamePrompt();
+    else openAuth("login");
+});
+
+document.getElementById("chatBtn").addEventListener("click", () => toggleChat());
+document.getElementById("chatClose").addEventListener("click", () => toggleChat(false));
+document.getElementById("achBtn").addEventListener("click", openAchievements);
+document.getElementById("boardBtn").addEventListener("click", openLeaderboards);
+document.getElementById("friendsBtn").addEventListener("click", openFriends);
+document.getElementById("reposBtn").addEventListener("click", openRepositoryManager);
+
+/* ====================== Auth state ====================== */
+function applyTheme() {
+    document.documentElement.style.setProperty("--accent", profile?.color || "#5986da");
+}
+
+function sameSet(a, b) {
+    return a.size === b.size && [...a].every(x => b.has(x));
+}
+
+function teardown() {
+    unsubs.forEach(u => { try { u(); } catch {} });
+    unsubs = [];
+    stopHeartbeat();
+    profile = null;
+    isAdmin = false;
+    syncedFavs = false;
+    friends = [];
+    incoming = [];
+    myVotes = new Map();
+    chatDocs = [];
+    unread = 0;
+    setBadge();
+    renderFriendBadge();
+}
+
+onAuthStateChanged(auth, user => {
+    teardown();
+    currentUser = user;
+
+    if (user) {
+        // Profile
+        unsubs.push(onSnapshot(doc(db, "users", user.uid), snap => {
+            const firstLoad = !profile;
+            profile = snap.exists() ? snap.data() : null;
+            renderAccountButton();
+
+            if (!profile) {
+                renderDaily();
+                if (!registering && overlay.hidden) openUsernamePrompt();
+                return;
+            }
+
+            applyTheme();
+
+            // Favorites: cloud is the source of truth; merge guest favorites once.
+            const cloud = new Set(profile.favorites || []);
+
+            if (!syncedFavs) {
+                syncedFavs = true;
+                const local = JSON.parse(localStorage.getItem("anderdingus-favorites") || "[]");
+                const extra = local.filter(id => !cloud.has(id));
+
+                if (extra.length) {
+                    updateDoc(doc(db, "users", user.uid), { favorites: arrayUnion(...extra) }).catch(() => {});
+                    extra.forEach(id => cloud.add(id));
+                }
+
+                localStorage.removeItem("anderdingus-favorites");
+            }
+
+            if (!sameSet(cloud, favorites)) {
+                favorites = cloud;
+                if (allGames.length) filterGames();
+            }
+
+            if (firstLoad) {
+                startHeartbeat();
+                if (!overlay.hidden && modalBody.querySelector("form") && modalToken) {
+                    // finished sign-in / username claim
+                }
+            }
+
+            renderDaily();
+            renderRecent();
+            renderChat();
+            checkAchievements();
+            if (modalRefresh) modalRefresh();
+        }, err => console.warn("Profile listener error:", err)));
+
+        // Chat
+        startChat();
+
+        // Community ratings made by this user
+        unsubs.push(onSnapshot(query(collection(db, "votes"), where("uid", "==", user.uid)), snap => {
+            myVotes = new Map(snap.docs.map(d => [d.data().game, d.data().value]));
+            updateVoteButtons();
+        }, () => {}));
+
+        // Friends list
+        unsubs.push(onSnapshot(collection(db, "users", user.uid, "friends"), snap => {
+            friends = snap.docs.map(d => ({ uid: d.id, ...d.data() }));
+            checkAchievements();
+            if (modalRefresh) modalRefresh();
+        }, () => {}));
+
+        // Incoming friend requests
+        unsubs.push(onSnapshot(
+            query(collection(db, "friendRequests"), where("to", "==", user.uid), where("status", "==", "pending")),
+            snap => {
+                incoming = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+                renderFriendBadge();
+                if (modalRefresh) modalRefresh();
+            }, () => {}
+        ));
+
+        // Requests I sent that were accepted: create my side of the friendship
+        unsubs.push(onSnapshot(
+            query(collection(db, "friendRequests"), where("from", "==", user.uid), where("status", "==", "accepted")),
+            snap => {
+                snap.docs.forEach(async d => {
+                    const r = d.data();
+                    try {
+                        await setDoc(doc(db, "users", user.uid, "friends", r.to), { uid: r.to, since: serverTimestamp() });
+                        await deleteDoc(d.ref);
+                    } catch (err) {
+                        console.warn("Could not finish friend request:", err);
+                    }
+                });
+            }, () => {}
+        ));
+
+        // Admin check
+        getDoc(doc(db, "admins", user.uid))
+            .then(s => { isAdmin = s.exists(); renderChat(); })
+            .catch(() => {});
+
+    } else {
+        renderChatLoggedOut();
+        document.documentElement.style.setProperty("--accent", "#5986da");
+        favorites = new Set(JSON.parse(localStorage.getItem("anderdingus-favorites") || "[]"));
+
+        if (sortMode === "top" || sortMode === "played") {
+            sortMode = "default";
+            sortSel.value = "default";
+        }
+
+        if (allGames.length) filterGames();
+        renderDaily();
+        renderRecent();
+        updateVoteButtons();
+        if (modalRefresh) modalRefresh();
+    }
+
+    renderAccountButton();
+});
+
+// Keep presence fresh when the user comes back to the tab
+document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "visible" && currentUser && profile) {
+        updateDoc(doc(db, "users", currentUser.uid), { lastSeen: serverTimestamp() }).catch(() => {});
+        renderDaily();
+    }
+});
+
+/* ====================== Game catalog ====================== */
+function repositoryId(baseUrl) {
+    let hash = 2166136261;
+    for (let i = 0; i < baseUrl.length; i++) {
+        hash = Math.imul(hash ^ baseUrl.charCodeAt(i), 16777619);
+    }
+    return `custom-${(hash >>> 0).toString(36)}`;
+}
+
+function normalizeRepository(value, name = "") {
+    let url;
+    try { url = new URL(String(value).trim()); }
+    catch { throw new Error("Enter a complete repository URL."); }
+
+    const localHost = ["localhost", "127.0.0.1", "[::1]"].includes(url.hostname);
+    if (!(["https:", "http:"].includes(url.protocol)) || url.username || url.password || (url.protocol === "http:" && !localHost)) {
+        throw new Error("Repositories must use HTTPS (HTTP is allowed only on localhost).");
+    }
+
+    url.hash = "";
+    if (!/\.json$/i.test(url.pathname)) {
+        if (!url.pathname.endsWith("/")) url.pathname += "/";
+        url = new URL("games.json", url);
+    }
+
+    const catalogUrl = url.href;
+    const baseUrl = new URL(".", catalogUrl).href;
+    const repoName = String(name).trim() || new URL(baseUrl).host + new URL(baseUrl).pathname.replace(/\/$/, "");
+
+    return {
+        id: repositoryId(baseUrl),
+        name: repoName || new URL(baseUrl).host,
+        catalogUrl,
+        baseUrl
+    };
+}
+
+function readCustomRepositories() {
+    try {
+        const saved = JSON.parse(localStorage.getItem(CUSTOM_REPOS_KEY) || "[]");
+        if (!Array.isArray(saved)) return [];
+
+        return saved.reduce((repositories, item) => {
+            try {
+                const repo = normalizeRepository(item.catalogUrl || item.url, item.name);
+                if (!repositories.some(existing => existing.id === repo.id)) repositories.push(repo);
+            } catch {}
+            return repositories;
+        }, []);
+    } catch {
+        return [];
+    }
+}
+
+function saveCustomRepositories() {
+    try {
+        localStorage.setItem(CUSTOM_REPOS_KEY, JSON.stringify(customRepositories));
+    } catch (error) {
+        throw new Error("Could not save repositories in this browser: " + error.message);
+    }
+}
+
+function repositoryList() {
+    return [DEFAULT_REPOSITORY, ...customRepositories];
+}
+
+async function fetchRepositoryGames(repo) {
+    try {
+        const response = await fetch(repo.catalogUrl, { cache: "no-cache" });
+
+        if (!response.ok) {
+            throw new Error("HTTP " + response.status);
+        }
+
+        const data = await response.json();
+        if (!data || !Array.isArray(data.games)) {
+            throw new Error("Expected a JSON object with a games array.");
+        }
+
+        const games = data.games.filter(game =>
+            game && typeof game === "object" &&
+            String(game.name || "").trim() &&
+            typeof (game.file || game.url) === "string" &&
+            String(game.file || game.url || "").trim()
+        ).map(game => ({
+            ...game,
+            name: String(game.name).trim(),
+            file: String(game.file || game.url).trim(),
+            category: String(game.category || "Other"),
+            tags: Array.isArray(game.tags) ? game.tags : [],
+            repoId: repo.id === "official" ? undefined : repo.id,
+            repoName: repo.name,
+            repoBase: repo.baseUrl
+        }));
+
+        if (!games.length) throw new Error("The catalog contains no valid games.");
+        return games;
+    } catch (error) {
+        if (error instanceof TypeError && error.message === "Failed to fetch") {
+            throw new Error("Could not fetch catalog; check the URL and that its host allows browser CORS.");
+        }
+        throw error;
+    }
+}
+
+async function reloadCatalogs() {
+    const token = ++catalogLoadToken;
+    const repos = repositoryList();
+    status.textContent = "Loading game repositories...";
+
+    const results = await Promise.all(repos.map(async repo => {
+        try {
+            return { repo, games: await fetchRepositoryGames(repo) };
+        } catch (error) {
+            return { repo, error };
+        }
+    }));
+
+    if (token !== catalogLoadToken) return null;
+
+    allGames = results.flatMap(result => result.games || []);
+    repositoryLoadStatus = new Map(results.map(result => [
+        result.repo.id,
+        result.error ? `Could not load: ${result.error.message}` : `${result.games.length.toLocaleString()} games loaded`
+    ]));
+
+    buildCategories();
+    filterGames();
+    renderRecent();
+
+    const loadedRepos = results.filter(result => result.games);
+    const failedRepos = results.filter(result => result.error);
+    status.textContent = `Loaded ${allGames.length.toLocaleString()} games from ${loadedRepos.length} ${loadedRepos.length === 1 ? "repository" : "repositories"}` +
+        (failedRepos.length ? `; ${failedRepos.length} failed to load` : "");
+
+    return { loadedRepos, failedRepos };
+}
+
+async function initialize() {
+    await reloadCatalogs();
+}
+
+function buildCategories() {
+    const counts = {};
+    categoriesContainer.replaceChildren();
+
+    allGames.forEach(game => {
+        const category = game.category || "Other";
+        counts[category] = (counts[category] || 0) + 1;
+    });
+
+    Object.entries(counts)
+        .sort((a, b) => b[1] - a[1])
+        .forEach(([category, count]) => {
+            const button = document.createElement("button");
+
+            button.className = "category";
+            button.dataset.category = category;
+            button.setAttribute("aria-pressed", "false");
+
+            button.textContent =
+                `${icons[category] || "🎮"} ${category} (${count})`;
+
+            button.addEventListener("click", () => {
+                selectCategory(category);
+            });
+
+            categoriesContainer.appendChild(button);
+        });
+
+    if (!counts[currentCategory] && !["All", "Favorites"].includes(currentCategory)) {
+        currentCategory = "All";
+    }
+    document.querySelectorAll(".category").forEach(button => {
+        const selected = button.dataset.category === currentCategory;
+        button.classList.toggle("active", selected);
+        button.setAttribute("aria-pressed", String(selected));
+    });
+}
+
+function renderRepositoryList(container) {
+    container.replaceChildren(...repositoryList().map(repo => {
+        const info = h("div", {},
+            h("strong", { textContent: repo.name }),
+            h("span", { textContent: `${repo.catalogUrl} • ${repositoryLoadStatus.get(repo.id) || "Not loaded yet"}` })
+        );
+        const remove = repo.id === "official" ? null : btn("Remove", async () => {
+            if (!confirm(`Remove ${repo.name} from your repositories?`)) return;
+            const previous = customRepositories;
+            customRepositories = customRepositories.filter(item => item.id !== repo.id);
+            try {
+                saveCustomRepositories();
+                await reloadCatalogs();
+                renderRepositoryList(container);
+            } catch (error) {
+                customRepositories = previous;
+                toast(error.message);
+            }
+        }, "action danger small");
+        return h("div", { class: "repo-item" }, info, remove);
+    }));
+}
+
+function openRepositoryManager() {
+    const url = h("input", {
+        id: "repositoryUrl",
+        type: "url",
+        placeholder: "https://example.com/games/ or .../games.json",
+        autocomplete: "url",
+        required: true
+    });
+    const error = h("p", { class: "err", role: "alert" });
+    const addButton = h("button", { class: "action", type: "submit", textContent: "Add repository" });
+    const list = h("div", { class: "repo-list" });
+    const form = h("form", {
+        class: "form",
+        async onsubmit(event) {
+            event.preventDefault();
+            error.textContent = "";
+            addButton.disabled = true;
+
+            try {
+                const repo = normalizeRepository(url.value);
+                if (repo.catalogUrl === DEFAULT_REPOSITORY.catalogUrl || customRepositories.some(item => item.id === repo.id)) {
+                    throw new Error("That repository has already been added.");
+                }
+
+                const previous = customRepositories;
+                customRepositories = [...customRepositories, repo];
+                try { saveCustomRepositories(); }
+                catch (saveError) {
+                    customRepositories = previous;
+                    throw saveError;
+                }
+                const result = await reloadCatalogs();
+                const loaded = result?.loadedRepos.some(item => item.repo.id === repo.id);
+                if (!loaded) {
+                    const failed = result?.failedRepos.find(item => item.repo.id === repo.id);
+                    customRepositories = customRepositories.filter(item => item.id !== repo.id);
+                    saveCustomRepositories();
+                    renderRepositoryList(list);
+                    throw new Error(failed?.error.message || "Could not load that repository.");
+                }
+
+                url.value = "";
+                renderRepositoryList(list);
+                toast(`Added ${repo.name}`);
+            } catch (submitError) {
+                error.textContent = submitError.message;
+            } finally {
+                addButton.disabled = false;
+            }
+        }
+    },
+    h("label", { htmlFor: "repositoryUrl", textContent: "Repository URL" }),
+    url,
+    h("p", {
+        class: "muted",
+        textContent: "Enter a repository folder URL or its games.json URL. Catalogs must be public and allow browser CORS. Expected format: {\"games\":[{\"name\":\"Sample Game\",\"file\":\"sample/index.html\",\"category\":\"Other\"}]}. Game files are opened relative to the games.json folder. Only add repositories you trust."
+    }),
+    error,
+    addButton);
+
+    const refresh = btn("Reload repositories", async () => {
+        refresh.disabled = true;
+        await reloadCatalogs();
+        renderRepositoryList(list);
+        refresh.disabled = false;
+    }, "action ghost");
+
+    openModal(
+        h("h2", { textContent: "Game repositories" }),
+        h("p", { class: "muted", textContent: "Custom repositories are saved only in this browser. Their games are added to the catalog below." }),
+        form,
+        h("div", { class: "row-btns" }, refresh),
+        list
+    );
+    renderRepositoryList(list);
+}
+
+function selectCategory(category) {
+    currentCategory = category;
+
+    document.querySelectorAll(".category").forEach(button => {
+        const selected = button.dataset.category === category;
+        button.classList.toggle("active", selected);
+        button.setAttribute("aria-pressed", String(selected));
+    });
+
+    filterGames();
+}
+
+/* ---------- Sorting ---------- */
+async function loadRank(mode) {
+    const c = rankCache[mode];
+    if (c && Date.now() - c.at < 300000) return;
+
+    const field = mode === "top" ? "up" : "plays";
+    const snap = await getDocs(query(collection(db, "gameStats"), orderBy(field, "desc"), limit(300)));
+    const map = new Map();
+    snap.forEach(d => map.set(d.id, d.data()));
+    rankCache[mode] = { map, at: Date.now() };
+}
+
+function applySort(list) {
+    if (sortMode === "az") return list.sort((a, b) => String(a.name).localeCompare(String(b.name)));
+    if (sortMode === "za") return list.sort((a, b) => String(b.name).localeCompare(String(a.name)));
+
+    if (sortMode === "top" || sortMode === "played") {
+        const map = rankCache[sortMode]?.map;
+        if (!map) return list;
+
+        const score = g => {
+            const s = map.get(sk(g));
+            if (!s) return -1e9;
+            return sortMode === "top" ? (s.up || 0) - (s.down || 0) : (s.plays || 0);
+        };
+
+        return list.sort((a, b) => score(b) - score(a));
+    }
+
+    return list;
+}
+
+sortSel.addEventListener("change", async () => {
+    const mode = sortSel.value;
+
+    if (mode === "top" || mode === "played") {
+        if (!currentUser) {
+            toast("Log in to see community rankings.");
+            sortSel.value = sortMode;
+            return;
+        }
+
+        try {
+            await loadRank(mode);
+        } catch (ex) {
+            toast(friendly(ex));
+            sortSel.value = sortMode;
+            return;
+        }
+    }
+
+    sortMode = mode;
+    filterGames();
+});
+
+function filterGames() {
+    const query = searchInput.value.toLowerCase().trim();
+
+    filteredGames = allGames.filter(game => {
+        const matchesCategory =
+            currentCategory === "All" ||
+            (currentCategory === "Favorites" &&
+                favorites.has(gameKey(game))) ||
+            game.category === currentCategory;
+
+        const matchesSearch = [
+            game.name,
+            game.category,
+            game.slug,
+            ...(game.tags || [])
+        ].join(" ").toLowerCase().includes(query);
+
+        return matchesCategory && matchesSearch;
+    });
+
+    filteredGames = applySort(filteredGames);
+
+    displayedGames = 0;
+    gamesContainer.innerHTML = "";
+
+    if (filteredGames.length) {
+        renderMore();
+    } else {
+        gamesContainer.appendChild(h("p", {
+            class: "empty-state",
+            textContent: allGames.length
+                ? "No games match these filters. Try another category or search."
+                : "No games are available right now."
+        }));
+    }
+
+    status.textContent =
+        `${filteredGames.length.toLocaleString()} games found`;
+
+    loadMoreButton.hidden =
+        displayedGames >= filteredGames.length;
+}
+
+/* ---------- Thumbnails ---------- */
+function thumbURL(game) {
+    const raw = game.thumb || game.thumbnail || game.image || game.img || game.icon || game.cover;
+    if (typeof raw !== "string" || !raw) return null;
+    if (/^(https?:)?\/\/|^data:image\//i.test(raw)) return raw;
+    try { return new URL(raw.replace(/^\/+/, ""), game.repoBase || DEFAULT_REPOSITORY.baseUrl).href; }
+    catch { return null; }
+}
+
+/* ---------- Voting ---------- */
+async function vote(game, value) {
+    if (!currentUser || !profile) {
+        openAuth("login");
+        return;
+    }
+
+    const id = sk(game);
+    const vref = doc(db, "votes", `${currentUser.uid}_${id}`);
+    const sref = doc(db, "gameStats", id);
+    let firstVote = false;
+
+    try {
+        await runTransaction(db, async tx => {
+            const v = await tx.get(vref);
+            const s = await tx.get(sref);
+
+            const old = v.exists() ? v.data().value : 0;
+            const nv = old === value ? 0 : value;
+            firstVote = !v.exists();
+
+            const cur = s.exists() ? s.data() : {};
+            let up = cur.up || 0;
+            let down = cur.down || 0;
+
+            if (old === 1) up--;
+            if (old === -1) down--;
+            if (nv === 1) up++;
+            if (nv === -1) down++;
+
+            tx.set(sref, { name: String(game.name).slice(0, 80), up: Math.max(0, up), down: Math.max(0, down) }, { merge: true });
+
+            if (nv === 0) tx.delete(vref);
+            else tx.set(vref, { uid: currentUser.uid, game: id, value: nv });
+        });
+
+        delete rankCache.top;
+
+        if (firstVote) {
+            updateDoc(doc(db, "users", currentUser.uid), { votesCast: increment(1) }).catch(() => {});
+        }
+    } catch (ex) {
+        toast(friendly(ex));
+    }
+}
+
+function updateVoteButtons() {
+    document.querySelectorAll(".vote[data-game]").forEach(b => {
+        const selected = myVotes.get(b.dataset.game) === Number(b.dataset.value);
+        b.classList.toggle("on", selected);
+        b.setAttribute("aria-pressed", String(selected));
+    });
+}
+
+/* ---------- Cards ---------- */
+function renderMore() {
+    const nextGames = filteredGames.slice(
+        displayedGames,
+        displayedGames + PAGE_SIZE
+    );
+
+    nextGames.forEach(game => {
+        const card = document.createElement("div");
+        card.className = "game";
+
+        const icon = icons[game.category] || "🎮";
+
+        const iconBox = document.createElement("div");
+        iconBox.className = "game-icon";
+        iconBox.textContent = icon;
+
+        const thumb = thumbURL(game);
+
+        if (thumb) {
+            const img = document.createElement("img");
+            img.loading = "lazy";
+            img.alt = "";
+            img.addEventListener("load", () => iconBox.replaceChildren(img));
+            img.addEventListener("error", () => { /* keep the emoji fallback */ });
+            img.src = thumb;
+        }
+
+        const title = document.createElement("h3");
+        title.textContent = game.name;
+
+        const description = document.createElement("p");
+        description.textContent =
+            `${game.category || "Other"} • ${game.tags?.slice(0, 2).join(", ") || "Browser game"}${game.repoId ? ` • ${game.repoName}` : ""}`;
+
+        const actions = document.createElement("div");
+        actions.className = "game-actions";
+
+        const playButton = document.createElement("button");
+        playButton.className = "play";
+        playButton.textContent = "▶ Play";
+        playButton.setAttribute("aria-label", `Play ${game.name}`);
+
+        playButton.addEventListener("click", () => {
+            launchGame(game);
+        });
+
+        const favoriteButton = document.createElement("button");
+        favoriteButton.className = "favorite";
+        const favoriteKey = gameKey(game);
+        const isFavorite = favorites.has(favoriteKey);
+        favoriteButton.textContent = isFavorite ? "★" : "☆";
+        favoriteButton.setAttribute(
+            "aria-label",
+            `${isFavorite ? "Remove" : "Add"} ${game.name} ${isFavorite ? "from" : "to"} favorites`
+        );
+        favoriteButton.setAttribute("aria-pressed", String(isFavorite));
+
+        favoriteButton.title = "Toggle favorite";
+
+        favoriteButton.addEventListener("click", () => {
+            toggleFavorite(favoriteKey);
+        });
+
+        const id = sk(game);
+
+        const up = h("button", {
+            class: "vote" + (myVotes.get(id) === 1 ? " on" : ""), title: "Thumbs up",
+            textContent: "👍", onclick: () => vote(game, 1)
+        });
+        up.dataset.game = id;
+        up.dataset.value = "1";
+        up.setAttribute("aria-label", `Rate ${game.name} thumbs up`);
+        up.setAttribute("aria-pressed", String(myVotes.get(id) === 1));
+
+        const down = h("button", {
+            class: "vote" + (myVotes.get(id) === -1 ? " on" : ""), title: "Thumbs down",
+            textContent: "👎", onclick: () => vote(game, -1)
+        });
+        down.dataset.game = id;
+        down.dataset.value = "-1";
+        down.setAttribute("aria-label", `Rate ${game.name} thumbs down`);
+        down.setAttribute("aria-pressed", String(myVotes.get(id) === -1));
+
+        actions.append(playButton, favoriteButton, up, down);
+        card.append(iconBox, title, description, actions);
+
+        gamesContainer.appendChild(card);
+    });
+
+    displayedGames += nextGames.length;
+
+    loadMoreButton.hidden =
+        displayedGames >= filteredGames.length;
+}
+
+loadMoreButton.addEventListener("click", renderMore);
+
+function toggleFavorite(id) {
+    const adding = !favorites.has(id);
+
+    if (adding) favorites.add(id);
+    else favorites.delete(id);
+
+    if (currentUser && profile) {
+        updateDoc(doc(db, "users", currentUser.uid), {
+            favorites: adding ? arrayUnion(id) : arrayRemove(id)
+        }).catch(err => console.warn("Favorite sync failed:", err));
+    } else {
+        localStorage.setItem(
+            "anderdingus-favorites",
+            JSON.stringify([...favorites])
+        );
+    }
+
+    filterGames();
+}
+
+function launchGame(game, viaRandom = false) {
+    let gameURL;
+    try {
+        gameURL = new URL(String(game.file).replace(/^\/+/, ""), game.repoBase || DEFAULT_REPOSITORY.baseUrl);
+        if (!["http:", "https:"].includes(gameURL.protocol)) throw new Error("Unsupported game URL.");
+    } catch {
+        toast("This game has an invalid launch URL.");
+        return;
+    }
+
+    const gameTab = window.open("about:blank", "_blank");
+
+    if (!gameTab) {
+        alert("Please allow pop-ups for Anderdingus Games!");
+        return;
+    }
+
+    gameTab.opener = null;
+    gameTab.location.replace(gameURL.href);
+
+    recordPlay(game, viaRandom);
+    track("play_game", { game_name: game.name, game_category: game.category || "Other" });
+}
+
+document.getElementById("random").addEventListener("click", () => {
+    if (!allGames.length) return;
+
+    const game =
+        allGames[Math.floor(Math.random() * allGames.length)];
+
+    launchGame(game, true);
+});
+
+searchInput.addEventListener("input", filterGames);
+
+document.querySelectorAll(".category[data-category]").forEach(button => {
+    button.addEventListener("click", () => {
+        selectCategory(button.dataset.category);
+    });
+});
+
+/* ====================== PWA ====================== */
+if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
+    navigator.serviceWorker.register("sw.js").catch(err => console.warn("Service worker not registered:", err));
+}
+
+renderChatLoggedOut();
+renderDaily();
+renderRecent();
+initialize();
+</script>
+
+</body>
+</html>
