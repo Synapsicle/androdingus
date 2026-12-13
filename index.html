@@ -244,6 +244,25 @@ select {
 .notification-row .grow { flex: 1; min-width: 0; }
 .notification-row p { margin: 4px 0; overflow-wrap: anywhere; }
 .notification-row small { color: #b9c3d9; }
+.group-card { display: flex; align-items: flex-start; gap: 12px; padding: 13px; margin: 8px 0; border: 1px solid rgba(255,255,255,.1); border-radius: 11px; background: rgba(0,0,0,.24); }
+.group-card .grow, .group-member .grow { flex: 1; min-width: 0; }
+.group-card h3 { margin: 0 0 5px; font-size: 16px; }
+.group-card p { margin: 5px 0; color: #cbd5e1; overflow-wrap: anywhere; }
+.group-icon { width: 42px; height: 42px; display: grid; place-items: center; flex: none; border-radius: 10px; background: rgba(255,255,255,.09); font-size: 24px; }
+.group-detail-head { display: flex; align-items: flex-start; gap: 12px; margin: 12px 0 18px; }
+.group-detail-head h2 { margin: 0 0 5px; }
+.group-section { margin: 20px 0; }
+.group-section h3 { margin: 0 0 9px; font-size: 16px; }
+.group-post { padding: 12px; margin: 8px 0; border-radius: 10px; background: rgba(0,0,0,.24); overflow-wrap: anywhere; }
+.group-post.announcement { border-left: 3px solid var(--accent); }
+.group-post p { margin: 7px 0; white-space: pre-wrap; }
+.group-post-meta { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; color: #b9c3d9; font-size: 12px; }
+.group-member { display: flex; align-items: center; gap: 9px; padding: 8px; border-bottom: 1px solid rgba(255,255,255,.08); }
+.group-category-list { display: flex; flex-wrap: wrap; gap: 7px; }
+.group-category-list label { display: flex; align-items: center; gap: 5px; padding: 6px 9px; border-radius: 8px; background: rgba(255,255,255,.07); }
+.group-category-list input { width: auto; margin: 0; }
+.group-picks { display: flex; gap: 9px; overflow-x: auto; padding: 2px 2px 8px; }
+.group-picks .dashboard-game { flex-basis: 145px; }
 .activity-feed { margin: 10px 0 16px; }
 .activity-feed .item { align-items: flex-start; }
 .activity-history { display: grid; grid-template-columns: repeat(7,minmax(0,1fr)); gap: 7px; margin-top: 10px; }
@@ -778,6 +797,9 @@ hr { border: none; border-top: 1px solid rgba(255,255,255,.12); margin: 18px 0; 
     .notification-row { flex-wrap: wrap; }
     .notification-row > .row-btns { flex-basis: 100%; margin-left: 32px !important; }
     .profile-comment-head { align-items: flex-start; flex-wrap: wrap; }
+    .group-card { flex-wrap: wrap; }
+    .group-card > .row-btns { flex-basis: 100%; margin-left: 54px !important; }
+    .group-post-meta { flex-wrap: wrap; }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -805,6 +827,7 @@ hr { border: none; border-top: 1px solid rgba(255,255,255,.12); margin: 18px 0; 
     <button class="action small ghost" id="achBtn">🏆 Achievements</button>
     <button class="action small ghost" id="boardBtn">📊 Leaderboards</button>
     <button class="action small ghost" id="friendsBtn">👥 Friends<span class="badge" id="friendBadge" hidden></span></button>
+    <button class="action small ghost" id="groupsBtn">🏘️ Groups</button>
     <button class="action small ghost" id="notificationsBtn" aria-label="Notifications">🔔 Notifications<span class="badge" id="notificationBadge" hidden></span></button>
     <button class="action small ghost" id="chatBtn" aria-controls="chat" aria-expanded="false">💬 Chat<span class="badge" id="chatBadge" hidden></span></button>
     <button class="action small ghost" id="reposBtn">🗂️ Game Repos</button>
@@ -894,7 +917,7 @@ import {
 } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-auth.js";
 import {
     getFirestore, doc, getDoc, getDocs, setDoc, updateDoc, deleteDoc,
-    onSnapshot, collection, query, where, orderBy, limit, addDoc,
+    onSnapshot, collection, collectionGroup, query, where, orderBy, limit, addDoc,
     serverTimestamp, arrayUnion, arrayRemove, increment, runTransaction,
     FieldPath
 } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js";
@@ -1991,7 +2014,7 @@ function profileComments(uid) {
             const text = clean(input.value.trim().slice(0, 300));
             if (!text) return;
             try {
-                await addDoc(collection(db, "users", uid, "comments"), {
+                const commentRef = await addDoc(collection(db, "users", uid, "comments"), {
                     authorUid: currentUser.uid,
                     authorName: String(profile.username || "Player").slice(0, 20),
                     text,
@@ -2003,7 +2026,8 @@ function profileComments(uid) {
                     type: "profile_comment",
                     actorUid: currentUser.uid,
                     actorName: profile.username,
-                    body: "left a comment on your profile"
+                    body: "left a comment on your profile",
+                    commentId: commentRef.id
                 }).catch(() => {});
             } catch (ex) { err.textContent = friendly(ex); }
         } }, input, err, h("button", { class: "action small", type: "submit", textContent: "Post comment" })));
@@ -2265,6 +2289,7 @@ async function addUserNotification(uid, data) {
         body: String(data.body || "").slice(0, 180),
         gameKey: String(data.gameKey || "").slice(0, 180),
         gameName: String(data.gameName || "").slice(0, 100),
+        commentId: String(data.commentId || "").slice(0, 128),
         createdAt: serverTimestamp(),
         read: false
     });
@@ -2400,6 +2425,358 @@ function openGameInvite(uid) {
                 closeModal();
             } catch (ex) { err.textContent = friendly(ex); }
         } }, select, err, h("button", { class: "action", type: "submit", textContent: "Send invite" })));
+}
+
+/* ====================== Groups ====================== */
+const groupsButton = document.getElementById("groupsBtn");
+const groupCategories = () => [...new Set(allGames.map(game => String(game.category || "Other")))].sort();
+const groupTime = value => value?.toDate?.().toLocaleString?.() || "Just now";
+const groupMemberRef = (groupId, uid) => doc(db, "groups", groupId, "members", uid);
+const groupManager = member => isAdmin || ["owner", "moderator"].includes(member?.role);
+
+async function loadMyGroups() {
+    const memberships = await getDocs(query(
+        collectionGroup(db, "members"), where("uid", "==", currentUser.uid), limit(50)
+    ));
+    const rows = await Promise.all(memberships.docs.map(async memberDoc => {
+        const groupRef = memberDoc.ref.parent.parent;
+        if (!groupRef) return null;
+        try {
+            const snap = await getDoc(groupRef);
+            return snap.exists() ? { id: snap.id, ...snap.data(), role: memberDoc.data().role } : null;
+        } catch { return null; }
+    }));
+    return rows.filter(Boolean);
+}
+
+function makeGroupCard(group, role = "") {
+    const privateLabel = group.visibility === "private" ? "🔒 Private" : "🌐 Public";
+    return h("article", { class: "group-card" },
+        h("span", { class: "group-icon", textContent: group.icon || "🎮", "aria-hidden": "true" }),
+        h("div", { class: "grow" },
+            h("h3", { textContent: group.name || "Game group" }),
+            h("p", { textContent: group.description || "No description yet." }),
+            h("small", { class: "muted", textContent: `${privateLabel} · ${group.category || "All games"}${role ? ` · ${role}` : ""}` })),
+        btn("Open", () => openGroupDetails(group.id), "action small"));
+}
+
+function openGroups() {
+    if (!currentUser || !profile) {
+        openAuth("login");
+        return;
+    }
+
+    const mine = h("div", { class: "muted", textContent: "Loading your groups..." });
+    const browse = h("div", { class: "muted", textContent: "Loading public groups..." });
+    const directoryError = h("p", { class: "err" });
+    const categories = groupCategories();
+    const categorySelect = h("select", {}, categories.map(category => h("option", {
+        value: category, textContent: `${icons[category] || "🎮"} ${category}`
+    })));
+    const groupName = h("input", { required: true, minLength: 3, maxLength: 40, placeholder: "Group name (3–40 characters)" });
+    const groupDescription = h("textarea", { maxLength: 280, placeholder: "What is this group about? (280 characters max)" });
+    const groupIcon = h("input", { value: "🎮", maxLength: 8, placeholder: "Emoji icon" });
+    const visibility = h("select", {},
+        h("option", { value: "public", textContent: "Public — anyone can find and join" }),
+        h("option", { value: "private", textContent: "Private — members only; share the access code" }));
+    const createError = h("p", { class: "err" });
+    const createForm = h("form", { class: "form", async onsubmit(event) {
+        event.preventDefault();
+        createError.textContent = "";
+        const name = groupName.value.trim();
+        const description = clean(groupDescription.value.trim()).slice(0, 280);
+        const icon = groupIcon.value.trim() || "🎮";
+        const category = categorySelect.value || "Other";
+        if (name.length < 3 || name.length > 40 || icon.length > 8) {
+            createError.textContent = "Enter a group name from 3–40 characters and a short emoji icon.";
+            return;
+        }
+        const groupRef = doc(collection(db, "groups"));
+        const memberRef = groupMemberRef(groupRef.id, currentUser.uid);
+        try {
+            await runTransaction(db, async transaction => {
+                transaction.set(groupRef, {
+                    ownerUid: currentUser.uid,
+                    name,
+                    description,
+                    icon,
+                    visibility: visibility.value,
+                    category,
+                    createdAt: serverTimestamp(),
+                    updatedAt: serverTimestamp()
+                });
+                transaction.set(memberRef, {
+                    uid: currentUser.uid,
+                    username: String(profile.username || "Player").slice(0, 20),
+                    role: "owner",
+                    joinedAt: serverTimestamp()
+                });
+            });
+            toast("Group created.");
+            openGroupDetails(groupRef.id);
+        } catch (error) { createError.textContent = friendly(error); }
+    } },
+        h("strong", { textContent: "Create a gaming group" }),
+        groupName, groupDescription, groupIcon,
+        h("label", {}, h("span", { class: "muted", textContent: "Group focus" }), categorySelect),
+        h("label", {}, h("span", { class: "muted", textContent: "Membership" }), visibility),
+        createError,
+        h("button", { class: "action", type: "submit", textContent: "Create group" }));
+
+    const privateCode = h("input", { required: true, maxLength: 40, placeholder: "Private group access code" });
+    const requestError = h("p", { class: "err" });
+    const requestForm = h("form", { class: "form row", async onsubmit(event) {
+        event.preventDefault();
+        requestError.textContent = "";
+        const id = privateCode.value.trim();
+        if (!/^[A-Za-z0-9_-]{10,40}$/.test(id)) {
+            requestError.textContent = "Enter a valid group code shared by its owner or moderator.";
+            return;
+        }
+        try {
+            await setDoc(doc(db, "groups", id, "joinRequests", currentUser.uid), {
+                uid: currentUser.uid,
+                username: String(profile.username || "Player").slice(0, 20),
+                createdAt: serverTimestamp()
+            });
+            toast("Access request sent to the group moderators.");
+            privateCode.value = "";
+        } catch (error) { requestError.textContent = friendly(error); }
+    } }, privateCode, h("button", { class: "action small", type: "submit", textContent: "Request access" }), requestError);
+
+    const refresh = async () => {
+        const ownerUid = currentUser?.uid;
+        try {
+            const [myGroups, publicSnap] = await Promise.all([
+                loadMyGroups(),
+                getDocs(query(collection(db, "groups"), where("visibility", "==", "public"), limit(50)))
+            ]);
+            if (!overlay.hidden && currentUser?.uid === ownerUid) {
+                const byId = new Map(myGroups.map(group => [group.id, group]));
+                mine.replaceChildren(...(myGroups.length
+                    ? myGroups.map(group => makeGroupCard(group, group.role))
+                    : [h("p", { class: "muted", textContent: "You haven't joined any groups yet." })]));
+                const publicGroups = publicSnap.docs.map(item => ({ id: item.id, ...item.data() }))
+                    .filter(group => !byId.has(group.id))
+                    .sort((a, b) => (b.createdAt?.toMillis?.() || 0) - (a.createdAt?.toMillis?.() || 0));
+                browse.replaceChildren(...(publicGroups.length
+                    ? publicGroups.map(group => makeGroupCard(group))
+                    : [h("p", { class: "muted", textContent: "No public groups found yet. Create one to start a community." })]));
+            }
+        } catch (error) {
+            directoryError.textContent = `Groups could not be loaded: ${friendly(error)}`;
+            mine.replaceChildren();
+            browse.replaceChildren();
+        }
+    };
+
+    openModal(
+        h("h2", { textContent: "🏘️ Gaming groups" }),
+        h("p", { class: "muted", textContent: "Build a community around the games and categories you enjoy. Group membership and moderator actions are protected by Firestore rules." }),
+        createForm,
+        h("section", { class: "group-section" }, h("h3", { textContent: "🔒 Join a private group" }), requestForm),
+        directoryError,
+        h("section", { class: "group-section" }, h("h3", { textContent: "Your groups" }), mine),
+        h("section", { class: "group-section" }, h("h3", { textContent: "🌐 Browse public groups" }), browse));
+    modalRefresh = refresh;
+    refresh();
+}
+
+async function openGroupDetails(groupId) {
+    if (!currentUser) {
+        openAuth("login");
+        return;
+    }
+    openModal(h("p", { class: "muted", textContent: "Loading group..." }));
+    const token = modalToken;
+    try {
+        const groupRef = doc(db, "groups", groupId);
+        const groupSnap = await getDoc(groupRef);
+        if (!groupSnap.exists()) throw new Error("This group is unavailable or you no longer have access.");
+        const group = { id: groupSnap.id, ...groupSnap.data() };
+        const memberSnap = await getDoc(groupMemberRef(groupId, currentUser.uid));
+        const myMembership = memberSnap.exists() ? memberSnap.data() : null;
+        const canManage = groupManager(myMembership);
+        const [membersSnap, postsSnap, requestsSnap] = await Promise.all([
+            getDocs(query(collection(db, "groups", groupId, "members"), limit(100))),
+            getDocs(query(collection(db, "groups", groupId, "posts"), orderBy("createdAt", "desc"), limit(30))),
+            canManage ? getDocs(query(collection(db, "groups", groupId, "joinRequests"), orderBy("createdAt", "desc"), limit(25))) : Promise.resolve(null)
+        ]);
+        if (token !== modalToken || !currentUser) return;
+
+        const members = membersSnap.docs.map(item => ({ uid: item.id, ...item.data() }))
+            .sort((a, b) => {
+                const roles = { owner: 0, moderator: 1, member: 2 };
+                return (roles[a.role] ?? 3) - (roles[b.role] ?? 3) || String(a.username).localeCompare(String(b.username));
+            });
+        const posts = postsSnap.docs.map(item => ({ id: item.id, ...item.data() }));
+        const requests = requestsSnap?.docs.map(item => ({ id: item.id, ...item.data() })) || [];
+        const isMember = !!myMembership;
+        const canPost = isMember;
+        const heading = h("div", { class: "group-detail-head" },
+            h("span", { class: "group-icon", textContent: group.icon || "🎮", "aria-hidden": "true" }),
+            h("div", { class: "grow" },
+                h("h2", { textContent: group.name || "Game group" }),
+                h("div", { class: "muted", textContent: `${group.visibility === "private" ? "🔒 Private" : "🌐 Public"} · ${group.category || "All games"} · ${members.length}${members.length === 100 ? "+" : ""} members` }),
+                h("p", { textContent: group.description || "No description yet." })));
+        const controls = h("div", { class: "row-btns", style: "margin-top:0" },
+            btn("← All groups", openGroups),
+            group.ownerUid === currentUser.uid ? btn("📋 Copy private access code", async () => {
+                try { await navigator.clipboard.writeText(group.id); toast("Group code copied."); }
+                catch { toast(`Share this group code: ${group.id}`); }
+            }) : null,
+            group.visibility === "public" && !isMember ? btn("➕ Join group", async () => {
+                try {
+                    await runTransaction(db, async transaction => {
+                        const latestGroup = await transaction.get(groupRef);
+                        const currentMembership = await transaction.get(groupMemberRef(groupId, currentUser.uid));
+                        if (!latestGroup.exists() || latestGroup.data().visibility !== "public") throw new Error("This group is no longer open to join.");
+                        if (currentMembership.exists()) return;
+                        transaction.set(groupMemberRef(groupId, currentUser.uid), {
+                            uid: currentUser.uid, username: String(profile?.username || "Player").slice(0, 20),
+                            role: "member", joinedAt: serverTimestamp()
+                        });
+                    });
+                    toast("You joined the group.");
+                    openGroupDetails(groupId);
+                } catch (error) { toast(friendly(error)); }
+            }, "action small") : null,
+            isMember && myMembership.role !== "owner" ? btn("Leave group", async () => {
+                if (!confirm(`Leave ${group.name}?`)) return;
+                try { await deleteDoc(groupMemberRef(groupId, currentUser.uid)); toast("You left the group."); openGroups(); }
+                catch (error) { toast(friendly(error)); }
+            }) : null);
+
+        const postKind = h("select", {},
+            h("option", { value: "discussion", textContent: "Discussion post" }),
+            canManage ? h("option", { value: "announcement", textContent: "📣 Announcement" }) : null);
+        const postText = h("textarea", { required: true, maxLength: 1200, placeholder: "Share an idea, update, or game recommendation (1,200 characters max)" });
+        const postError = h("p", { class: "err" });
+        const postForm = canPost ? h("form", { class: "form", async onsubmit(event) {
+            event.preventDefault();
+            postError.textContent = "";
+            const text = clean(postText.value.trim()).slice(0, 1200);
+            if (!text) return;
+            try {
+                await addDoc(collection(db, "groups", groupId, "posts"), {
+                    authorUid: currentUser.uid,
+                    authorName: String(profile?.username || "Player").slice(0, 20),
+                    text,
+                    kind: postKind.value,
+                    createdAt: serverTimestamp()
+                });
+                openGroupDetails(groupId);
+            } catch (error) { postError.textContent = friendly(error); }
+        } }, h("strong", { textContent: "Share with the group" }), postKind, postText, postError,
+        h("button", { class: "action small", type: "submit", textContent: "Post" }))
+            : group.visibility === "public" ? h("p", { class: "muted", textContent: "Join this group to post." }) : null;
+
+        const postRows = posts.map(post => h("article", { class: `group-post${post.kind === "announcement" ? " announcement" : ""}` },
+            h("div", { class: "group-post-meta" },
+                h("b", { textContent: `${post.kind === "announcement" ? "📣 Announcement" : "💬 Discussion"} · ${post.authorName || "Player"}` }),
+                h("span", { textContent: groupTime(post.createdAt) })),
+            h("p", { textContent: clean(post.text || "") }),
+            post.authorUid === currentUser.uid || canManage ? btn("Delete post", async () => {
+                if (!confirm("Delete this group post?")) return;
+                try { await deleteDoc(doc(db, "groups", groupId, "posts", post.id)); openGroupDetails(groupId); }
+                catch (error) { toast(friendly(error)); }
+            }) : null));
+
+        const memberRows = members.map(member => h("div", { class: "group-member" },
+            h("span", { class: "group-icon", textContent: member.role === "owner" ? "👑" : member.role === "moderator" ? "🛡️" : "🎮", "aria-hidden": "true" }),
+            h("div", { class: "grow" },
+                h("b", { textContent: member.username || "Player" }),
+                h("div", { class: "muted", textContent: member.role || "member" })),
+            group.ownerUid === currentUser.uid && member.uid !== group.ownerUid ? btn(
+                member.role === "moderator" ? "Remove moderator" : "Make moderator", async () => {
+                    try {
+                        await updateDoc(groupMemberRef(groupId, member.uid), { role: member.role === "moderator" ? "member" : "moderator" });
+                        openGroupDetails(groupId);
+                    } catch (error) { toast(friendly(error)); }
+                }) : null,
+            canManage && member.uid !== currentUser.uid && member.uid !== group.ownerUid ? btn("Remove", async () => {
+                if (!confirm(`Remove ${member.username || "this member"} from the group?`)) return;
+                try { await deleteDoc(groupMemberRef(groupId, member.uid)); openGroupDetails(groupId); }
+                catch (error) { toast(friendly(error)); }
+            }) : null));
+
+        const requestRows = requests.map(request => h("div", { class: "group-member" },
+            h("div", { class: "grow" }, h("b", { textContent: request.username || "Player" }),
+                h("div", { class: "muted", textContent: `Requested ${groupTime(request.createdAt)}` })),
+            btn("Approve", async () => {
+                const requestRef = doc(db, "groups", groupId, "joinRequests", request.uid);
+                const membershipRef = groupMemberRef(groupId, request.uid);
+                try {
+                    await runTransaction(db, async transaction => {
+                        const [latestRequest, currentMembership] = await Promise.all([
+                            transaction.get(requestRef), transaction.get(membershipRef)
+                        ]);
+                        if (!latestRequest.exists()) throw new Error("This request has already been handled.");
+                        if (!currentMembership.exists()) transaction.set(membershipRef, {
+                            uid: request.uid, username: request.username, role: "member", joinedAt: serverTimestamp()
+                        });
+                        transaction.delete(requestRef);
+                    });
+                    openGroupDetails(groupId);
+                } catch (error) { toast(friendly(error)); }
+            }, "action small"),
+            btn("Decline", async () => {
+                try { await deleteDoc(doc(db, "groups", groupId, "joinRequests", request.uid)); openGroupDetails(groupId); }
+                catch (error) { toast(friendly(error)); }
+            })));
+
+        let addMemberForm = null;
+        if (canManage) {
+            const usernameInput = h("input", { required: true, maxLength: 20, placeholder: "Add member by username" });
+            const addError = h("p", { class: "err" });
+            addMemberForm = h("form", { class: "form row", async onsubmit(event) {
+                event.preventDefault();
+                addError.textContent = "";
+                try {
+                    const claim = await getDoc(doc(db, "usernames", usernameInput.value.trim().toLowerCase()));
+                    if (!claim.exists()) throw new Error("No player with that username.");
+                    const uid = claim.data().uid;
+                    if (uid === group.ownerUid) throw new Error("That player already owns this group.");
+                    const targetProfile = await getDoc(doc(db, "users", uid));
+                    if (!targetProfile.exists()) throw new Error("That player profile could not be found.");
+                    const targetUsername = String(targetProfile.data().username || "Player").slice(0, 20);
+                    await runTransaction(db, async transaction => {
+                        const latestGroup = await transaction.get(groupRef);
+                        const targetMembership = await transaction.get(groupMemberRef(groupId, uid));
+                        if (!latestGroup.exists() || targetMembership.exists()) throw new Error("That player is already a member or the group is unavailable.");
+                        transaction.set(groupMemberRef(groupId, uid), {
+                            uid, username: targetUsername, role: "member", joinedAt: serverTimestamp()
+                        });
+                    });
+                    openGroupDetails(groupId);
+                } catch (error) { addError.textContent = friendly(error); }
+            } }, usernameInput, h("button", { class: "action small", type: "submit", textContent: "Add member" }), addError);
+        }
+
+        const picks = allGames.filter(game => String(game.category || "Other") === group.category).slice(0, 8);
+        const pickShelf = h("div", { class: "group-picks" }, ...(picks.length ? picks.map(game => h("button", {
+            class: "dashboard-game", type: "button", onclick: () => launchGame(game)
+        }, h("span", { class: "dashboard-cover", textContent: icons[game.category] || "🎮" }),
+        h("strong", { textContent: game.name }), h("small", { textContent: game.category || "Other" })))
+            : [h("p", { class: "muted", textContent: "No loaded games match this group's focus yet." })]));
+
+        openModal(
+            controls,
+            heading,
+            group.visibility === "private" && canManage ? h("p", { class: "muted", textContent: `Private access code: ${group.id} · Share this code so players can request membership.` }) : null,
+            h("section", { class: "group-section" }, h("h3", { textContent: `🎮 ${group.category || "Group"} game picks` }), pickShelf),
+            h("section", { class: "group-section" }, h("h3", { textContent: "📰 Group activity" }), postForm,
+                ...(postRows.length ? postRows : [h("p", { class: "muted", textContent: "No activity yet. Start a discussion or share an announcement." })])),
+            h("section", { class: "group-section" }, h("h3", { textContent: `👥 Members (${members.length}${members.length === 100 ? "+" : ""})` }),
+                addMemberForm,
+                ...(memberRows.length ? memberRows : [h("p", { class: "muted", textContent: "No members found." })])),
+            canManage ? h("section", { class: "group-section" }, h("h3", { textContent: `📨 Join requests (${requests.length})` }),
+                ...(requestRows.length ? requestRows : [h("p", { class: "muted", textContent: "No pending access requests." })])) : null
+        );
+    } catch (error) {
+        if (token === modalToken) openModal(h("h2", { textContent: "Group unavailable" }),
+            h("p", { class: "err", textContent: friendly(error) }), btn("← All groups", openGroups, "action small"));
+    }
 }
 
 /* ====================== Friends ====================== */
@@ -3280,6 +3657,7 @@ document.getElementById("chatClose").addEventListener("click", () => toggleChat(
 document.getElementById("achBtn").addEventListener("click", openAchievements);
 document.getElementById("boardBtn").addEventListener("click", openLeaderboards);
 document.getElementById("friendsBtn").addEventListener("click", openFriends);
+groupsButton.addEventListener("click", openGroups);
 notificationsButton.addEventListener("click", openNotifications);
 document.getElementById("reposBtn").addEventListener("click", openRepositoryManager);
 

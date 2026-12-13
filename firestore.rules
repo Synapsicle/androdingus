@@ -1,0 +1,495 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function isAdmin() {
+      return signedIn()
+        && exists(/databases/$(database)/documents/admins/$(request.auth.uid));
+    }
+
+    function groupPath(groupId) {
+      return /databases/$(database)/documents/groups/$(groupId);
+    }
+
+    function memberPath(groupId, uid) {
+      return /databases/$(database)/documents/groups/$(groupId)/members/$(uid);
+    }
+
+    function isGroupMember(groupId, uid) {
+      return signedIn() && exists(memberPath(groupId, uid));
+    }
+
+    function isGroupManager(groupId) {
+      return isAdmin() || (
+        isGroupMember(groupId, request.auth.uid)
+        && get(memberPath(groupId, request.auth.uid)).data.role in ['owner', 'moderator']
+      );
+    }
+
+    function canReadProfile(uid) {
+      return signedIn() && (
+        request.auth.uid == uid
+        || isAdmin()
+        || get(/databases/$(database)/documents/users/$(uid)).data.get('profileVisibility', 'public') == 'public'
+        || (
+          get(/databases/$(database)/documents/users/$(uid)).data.get('profileVisibility', 'public') == 'friends'
+          && exists(/databases/$(database)/documents/users/$(uid)/friends/$(request.auth.uid))
+        )
+      );
+    }
+
+    // Admins are added manually in the Firebase console. App clients cannot grant admin access.
+    match /admins/{uid} {
+      allow read: if signedIn() && request.auth.uid == uid;
+      allow write: if false;
+    }
+
+    // Player profiles
+    match /users/{uid} {
+      allow read: if signedIn();
+
+      allow create: if signedIn()
+        && request.auth.uid == uid
+        && request.resource.data.username is string
+        && request.resource.data.username.size() >= 3
+        && request.resource.data.username.size() <= 20
+        && request.resource.data.bio is string
+        && request.resource.data.bio.size() <= 160;
+
+      // Username cannot be changed after account creation. Other progression fields remain
+      // client-writable in this Spark-only architecture and are not cheat-proof.
+      allow update: if signedIn()
+        && request.auth.uid == uid
+        && request.resource.data.username == resource.data.username
+        && request.resource.data.bio is string
+        && request.resource.data.bio.size() <= 160
+        && request.resource.data.avatar is string
+        && request.resource.data.avatar.size() <= 8
+        && request.resource.data.get('pinnedGames', []).size() <= 3
+        && request.resource.data.get('pinnedAch', []).size() <= 3
+        && request.resource.data.get('recent', []).size() <= 10;
+
+      allow delete: if false;
+
+      match /friends/{fid} {
+        allow read: if signedIn() && request.auth.uid == uid;
+
+        allow create: if signedIn()
+          && request.auth.uid == uid
+          && request.resource.data.uid == fid
+          && (
+            exists(/databases/$(database)/documents/friendRequests/$(fid + '_' + uid))
+            || (
+              exists(/databases/$(database)/documents/friendRequests/$(uid + '_' + fid))
+              && get(/databases/$(database)/documents/friendRequests/$(uid + '_' + fid)).data.status == 'accepted'
+            )
+          );
+
+        allow update: if false;
+        allow delete: if signedIn() && (request.auth.uid == uid || request.auth.uid == fid);
+      }
+
+      // Profile comments are readable only by the owner, friends for friends-only profiles,
+      // or signed-in players when the profile is public.
+      match /comments/{commentId} {
+        allow read: if canReadProfile(uid);
+
+        allow create: if signedIn()
+          && request.auth.uid != uid
+          && request.resource.data.keys().hasOnly(['authorUid', 'authorName', 'text', 'createdAt'])
+          && request.resource.data.keys().hasAll(['authorUid', 'authorName', 'text', 'createdAt'])
+          && request.resource.data.authorUid == request.auth.uid
+          && request.resource.data.authorName == get(/databases/$(database)/documents/users/$(request.auth.uid)).data.username
+          && request.resource.data.text is string
+          && request.resource.data.text.size() >= 1
+          && request.resource.data.text.size() <= 300
+          && request.resource.data.createdAt == request.time
+          && !(request.auth.uid in get(/databases/$(database)/documents/users/$(uid)).data.get('blocked', []))
+          && !(uid in get(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('blocked', []))
+          && get(/databases/$(database)/documents/users/$(uid)).data.get('profileVisibility', 'public') != 'private'
+          && (
+            get(/databases/$(database)/documents/users/$(uid)).data.get('profileVisibility', 'public') != 'friends'
+            || exists(/databases/$(database)/documents/users/$(uid)/friends/$(request.auth.uid))
+          );
+
+        allow update: if false;
+        allow delete: if signedIn()
+          && (request.auth.uid == uid || resource.data.authorUid == request.auth.uid || isAdmin());
+      }
+
+      // Notifications are private to their recipient. The actor can create only supported
+      // notifications tied to an existing app relationship or action.
+      match /notifications/{notificationId} {
+        allow read: if signedIn() && request.auth.uid == uid;
+
+        allow create: if signedIn()
+          && request.resource.data.keys().hasOnly([
+            'type', 'actorUid', 'actorName', 'body', 'gameKey', 'gameName', 'commentId', 'createdAt', 'read'
+          ])
+          && request.resource.data.keys().hasAll(['type', 'actorUid', 'actorName', 'body', 'gameKey', 'gameName', 'createdAt', 'read'])
+          && request.resource.data.actorUid == request.auth.uid
+          && request.resource.data.actorName == get(/databases/$(database)/documents/users/$(request.auth.uid)).data.username
+          && request.resource.data.type in [
+            'achievement', 'level_up', 'friend_request', 'friend_accepted', 'message',
+            'game_invite', 'game_invite_opened', 'profile_comment'
+          ]
+          && request.resource.data.body is string
+          && request.resource.data.body.size() <= 180
+          && request.resource.data.gameKey is string
+          && request.resource.data.gameKey.size() <= 180
+          && request.resource.data.gameName is string
+          && request.resource.data.gameName.size() <= 100
+          && request.resource.data.createdAt == request.time
+          && request.resource.data.read == false
+          && (
+            (request.resource.data.type in ['achievement', 'level_up'] && uid == request.auth.uid)
+            || (
+              request.resource.data.type == 'friend_request'
+              && exists(/databases/$(database)/documents/friendRequests/$(request.auth.uid + '_' + uid))
+              && get(/databases/$(database)/documents/friendRequests/$(request.auth.uid + '_' + uid)).data.status == 'pending'
+            )
+            || (
+              request.resource.data.type == 'friend_accepted'
+              && (
+                (
+                  exists(/databases/$(database)/documents/friendRequests/$(uid + '_' + request.auth.uid))
+                  && get(/databases/$(database)/documents/friendRequests/$(uid + '_' + request.auth.uid)).data.status == 'accepted'
+                )
+                || exists(/databases/$(database)/documents/users/$(request.auth.uid)/friends/$(uid))
+              )
+            )
+            || (
+              request.resource.data.type in ['message', 'game_invite', 'game_invite_opened']
+              && exists(/databases/$(database)/documents/users/$(uid)/friends/$(request.auth.uid))
+            )
+            || (
+              request.resource.data.type == 'profile_comment'
+              && request.resource.data.get('commentId', '') is string
+              && request.resource.data.get('commentId', '').size() > 0
+              && exists(/databases/$(database)/documents/users/$(uid)/comments/$(request.resource.data.commentId))
+              && get(/databases/$(database)/documents/users/$(uid)/comments/$(request.resource.data.commentId)).data.authorUid == request.auth.uid
+            )
+          );
+
+        allow update: if signedIn()
+          && request.auth.uid == uid
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['read'])
+          && request.resource.data.read == true;
+        allow delete: if false;
+      }
+    }
+
+    // Unique username claims: usernames/{lowercase name} -> { uid }
+    match /usernames/{name} {
+      allow read: if signedIn();
+      allow create: if signedIn()
+        && request.resource.data.uid == request.auth.uid
+        && name.matches('[a-z0-9_]{3,20}');
+      allow update, delete: if false;
+    }
+
+    // Friend requests use a deterministic <fromUid>_<toUid> document id.
+    match /friendRequests/{reqId} {
+      allow read: if signedIn()
+        && (resource.data.from == request.auth.uid || resource.data.to == request.auth.uid);
+
+      allow create: if signedIn()
+        && request.resource.data.keys().hasOnly(['from', 'to', 'fromName', 'status', 'createdAt'])
+        && request.resource.data.from == request.auth.uid
+        && request.resource.data.status == 'pending'
+        && reqId == request.auth.uid + '_' + request.resource.data.to
+        && request.resource.data.to != request.auth.uid
+        && request.resource.data.fromName ==
+           get(/databases/$(database)/documents/users/$(request.auth.uid)).data.username;
+
+      allow update: if signedIn()
+        && resource.data.to == request.auth.uid
+        && request.resource.data.status == 'accepted'
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status']);
+
+      allow delete: if signedIn()
+        && (resource.data.from == request.auth.uid || resource.data.to == request.auth.uid);
+    }
+
+    // Communities and groups
+    match /groups/{groupId} {
+      allow read: if signedIn()
+        && (resource.data.visibility == 'public' || isGroupMember(groupId, request.auth.uid) || isAdmin());
+
+      // Group creation and the initial owner membership must be atomic.
+      allow create: if signedIn()
+        && request.resource.data.keys().hasOnly([
+          'ownerUid', 'name', 'description', 'icon', 'visibility', 'category', 'createdAt', 'updatedAt'
+        ])
+        && request.resource.data.keys().hasAll([
+          'ownerUid', 'name', 'description', 'icon', 'visibility', 'category', 'createdAt', 'updatedAt'
+        ])
+        && request.resource.data.ownerUid == request.auth.uid
+        && request.resource.data.name is string
+        && request.resource.data.name.size() >= 3
+        && request.resource.data.name.size() <= 40
+        && request.resource.data.description is string
+        && request.resource.data.description.size() <= 280
+        && request.resource.data.icon is string
+        && request.resource.data.icon.size() <= 8
+        && request.resource.data.visibility in ['public', 'private']
+        && request.resource.data.category is string
+        && request.resource.data.category.size() >= 1
+        && request.resource.data.category.size() <= 40
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.updatedAt == request.time
+        && existsAfter(memberPath(groupId, request.auth.uid))
+        && getAfter(memberPath(groupId, request.auth.uid)).data.uid == request.auth.uid
+        && getAfter(memberPath(groupId, request.auth.uid)).data.role == 'owner';
+
+      // Only the owner may change group metadata or visibility.
+      allow update: if signedIn()
+        && resource.data.ownerUid == request.auth.uid
+        && request.resource.data.ownerUid == resource.data.ownerUid
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'name', 'description', 'icon', 'visibility', 'category', 'updatedAt'
+        ])
+        && request.resource.data.name is string
+        && request.resource.data.name.size() >= 3
+        && request.resource.data.name.size() <= 40
+        && request.resource.data.description is string
+        && request.resource.data.description.size() <= 280
+        && request.resource.data.icon is string
+        && request.resource.data.icon.size() <= 8
+        && request.resource.data.visibility in ['public', 'private']
+        && request.resource.data.category is string
+        && request.resource.data.category.size() >= 1
+        && request.resource.data.category.size() <= 40
+        && request.resource.data.updatedAt == request.time;
+
+      // Group documents are retained so nested moderation and membership history cannot be orphaned.
+      allow delete: if false;
+
+      match /members/{memberUid} {
+        allow read: if signedIn()
+          && (isAdmin()
+            || resource.data.uid == request.auth.uid
+            || get(groupPath(groupId)).data.visibility == 'public'
+            || isGroupMember(groupId, request.auth.uid));
+
+        allow create: if signedIn()
+          && request.resource.data.keys().hasOnly(['uid', 'username', 'role', 'joinedAt'])
+          && request.resource.data.keys().hasAll(['uid', 'username', 'role', 'joinedAt'])
+          && request.resource.data.uid == memberUid
+          && request.resource.data.username is string
+          && request.resource.data.username == get(/databases/$(database)/documents/users/$(memberUid)).data.username
+          && request.resource.data.username.size() >= 3
+          && request.resource.data.username.size() <= 20
+          && request.resource.data.joinedAt == request.time
+          && (
+            (
+              memberUid == request.auth.uid
+              && request.resource.data.role == 'member'
+              && get(groupPath(groupId)).data.visibility == 'public'
+              && !exists(memberPath(groupId, memberUid))
+            )
+            || (
+              memberUid == request.auth.uid
+              && request.resource.data.uid == request.auth.uid
+              && request.resource.data.role == 'owner'
+              && getAfter(groupPath(groupId)).data.ownerUid == request.auth.uid
+              && getAfter(groupPath(groupId)).data.visibility in ['public', 'private']
+            )
+            || (
+              isGroupManager(groupId)
+              && request.resource.data.role == 'member'
+              && !exists(memberPath(groupId, memberUid))
+            )
+            || (
+              isGroupManager(groupId)
+              && request.resource.data.role == 'member'
+              && exists(/databases/$(database)/documents/groups/$(groupId)/joinRequests/$(memberUid))
+              && get(/databases/$(database)/documents/groups/$(groupId)/joinRequests/$(memberUid)).data.uid == memberUid
+            )
+          );
+
+        allow update: if signedIn()
+          && get(groupPath(groupId)).data.ownerUid == request.auth.uid
+          && resource.data.uid == memberUid
+          && memberUid != get(groupPath(groupId)).data.ownerUid
+          && resource.data.role in ['member', 'moderator']
+          && request.resource.data.role in ['member', 'moderator']
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['role']);
+
+        allow delete: if signedIn()
+          && resource.data.uid == memberUid
+          && memberUid != get(groupPath(groupId)).data.ownerUid
+          && (request.auth.uid == memberUid || isGroupManager(groupId));
+      }
+
+      match /joinRequests/{requestUid} {
+        allow read: if signedIn()
+          && (request.auth.uid == requestUid || isGroupManager(groupId));
+
+        allow create: if signedIn()
+          && request.auth.uid == requestUid
+          && request.resource.data.keys().hasOnly(['uid', 'username', 'createdAt'])
+          && request.resource.data.keys().hasAll(['uid', 'username', 'createdAt'])
+          && request.resource.data.uid == requestUid
+          && request.resource.data.username == get(/databases/$(database)/documents/users/$(request.auth.uid)).data.username
+          && request.resource.data.createdAt == request.time
+          && get(groupPath(groupId)).data.visibility == 'private'
+          && !exists(memberPath(groupId, request.auth.uid));
+
+        allow update: if false;
+        allow delete: if signedIn()
+          && (request.auth.uid == requestUid || isGroupManager(groupId));
+      }
+
+      match /posts/{postId} {
+        allow read: if signedIn()
+          && (isAdmin()
+            || get(groupPath(groupId)).data.visibility == 'public'
+            || isGroupMember(groupId, request.auth.uid));
+
+        allow create: if signedIn()
+          && isGroupMember(groupId, request.auth.uid)
+          && request.resource.data.keys().hasOnly(['authorUid', 'authorName', 'text', 'kind', 'createdAt'])
+          && request.resource.data.keys().hasAll(['authorUid', 'authorName', 'text', 'kind', 'createdAt'])
+          && request.resource.data.authorUid == request.auth.uid
+          && request.resource.data.authorName == get(/databases/$(database)/documents/users/$(request.auth.uid)).data.username
+          && request.resource.data.text is string
+          && request.resource.data.text.size() >= 1
+          && request.resource.data.text.size() <= 1200
+          && request.resource.data.kind in ['discussion', 'announcement']
+          && (request.resource.data.kind != 'announcement' || isGroupManager(groupId))
+          && request.resource.data.createdAt == request.time;
+
+        allow update: if false;
+        allow delete: if signedIn()
+          && (isAdmin() || resource.data.authorUid == request.auth.uid || isGroupManager(groupId));
+      }
+    }
+
+    // Global live chat
+    match /chat/{messageId} {
+      allow read: if signedIn();
+
+      allow create: if signedIn()
+        && request.resource.data.keys().hasOnly(['uid', 'username', 'avatar', 'text', 'createdAt', 'nameColor'])
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.text is string
+        && request.resource.data.text.size() >= 1
+        && request.resource.data.text.size() <= 300
+        && request.resource.data.get('nameColor', '').size() <= 7
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.username ==
+           get(/databases/$(database)/documents/users/$(request.auth.uid)).data.username;
+
+      allow update: if false;
+      allow delete: if isAdmin();
+    }
+
+    // User reports; only administrators can review or remove them.
+    match /reports/{reportId} {
+      allow read, delete: if isAdmin();
+
+      allow create: if signedIn()
+        && request.resource.data.keys().hasOnly([
+          'type', 'reporter', 'reporterName', 'reportedUid', 'reportedName', 'messageId', 'text',
+          'commentId', 'profileUid', 'gameId', 'gameKey', 'gameName', 'category', 'issue', 'repoId', 'gameUrl', 'createdAt'
+        ])
+        && request.resource.data.reporter == request.auth.uid
+        && request.resource.data.createdAt == request.time
+        && (
+          (
+            request.resource.data.get('type', '') == 'game_issue'
+            && request.resource.data.gameKey is string
+            && request.resource.data.gameKey.size() <= 180
+            && request.resource.data.gameName is string
+            && request.resource.data.gameName.size() <= 80
+            && request.resource.data.issue in ['dead_link', 'blocked_embed', 'wrong_category']
+            && request.resource.data.gameUrl is string
+            && request.resource.data.gameUrl.size() <= 2000
+          )
+          || (
+            request.resource.data.get('type', '') == ''
+            && request.resource.data.text is string
+            && request.resource.data.text.size() <= 300
+            && request.resource.data.reportedUid is string
+            && request.resource.data.reportedName is string
+            && request.resource.data.reportedName.size() <= 20
+          )
+        );
+
+      allow update: if false;
+    }
+
+    // Private messages between friends. Thread ID is the two sorted UIDs joined by "_".
+    match /dms/{tid}/messages/{mid} {
+      allow read: if signedIn() && request.auth.uid in tid.split('_');
+
+      allow create: if signedIn()
+        && request.auth.uid in tid.split('_')
+        && request.resource.data.keys().hasOnly(['from', 'text', 'createdAt'])
+        && request.resource.data.from == request.auth.uid
+        && request.resource.data.text is string
+        && request.resource.data.text.size() >= 1
+        && request.resource.data.text.size() <= 500
+        && request.resource.data.createdAt == request.time
+        && exists(/databases/$(database)/documents/users/$(request.auth.uid)/friends/$(
+             tid.split('_')[0] == request.auth.uid ? tid.split('_')[1] : tid.split('_')[0]
+           ));
+
+      allow update, delete: if false;
+    }
+
+    // Per-game community stats and ratings.
+    match /gameStats/{gid} {
+      allow read: if signedIn();
+
+      allow create: if signedIn()
+        && request.resource.data.keys().hasOnly(['name', 'up', 'down', 'plays', 'lastPlayedAt'])
+        && request.resource.data.get('name', '') is string
+        && request.resource.data.get('up', 0) >= 0 && request.resource.data.get('up', 0) <= 1
+        && request.resource.data.get('down', 0) >= 0 && request.resource.data.get('down', 0) <= 1
+        && request.resource.data.get('plays', 0) >= 0 && request.resource.data.get('plays', 0) <= 1
+        && (!('lastPlayedAt' in request.resource.data) || request.resource.data.lastPlayedAt == request.time);
+
+      allow update: if signedIn()
+        && request.resource.data.keys().hasOnly(['name', 'up', 'down', 'plays', 'lastPlayedAt'])
+        && request.resource.data.get('name', resource.data.get('name', '')) is string
+        && request.resource.data.get('up', 0) >= 0
+        && request.resource.data.get('down', 0) >= 0
+        && request.resource.data.get('plays', 0) >= 0
+        && request.resource.data.get('up', 0) - resource.data.get('up', 0) <= 1
+        && request.resource.data.get('up', 0) - resource.data.get('up', 0) >= -1
+        && request.resource.data.get('down', 0) - resource.data.get('down', 0) <= 1
+        && request.resource.data.get('down', 0) - resource.data.get('down', 0) >= -1
+        && request.resource.data.get('plays', 0) - resource.data.get('plays', 0) <= 1
+        && request.resource.data.get('plays', 0) - resource.data.get('plays', 0) >= 0
+        && (
+          !request.resource.data.diff(resource.data).affectedKeys().hasAny(['lastPlayedAt'])
+          || (
+            request.resource.data.lastPlayedAt == request.time
+            && request.resource.data.get('plays', 0) - resource.data.get('plays', 0) == 1
+          )
+        );
+
+      allow delete: if false;
+    }
+
+    // A player's vote document ID is <uid>_<gameKey>.
+    match /votes/{voteId} {
+      allow read: if signedIn() && resource.data.uid == request.auth.uid;
+
+      allow create, update: if signedIn()
+        && request.resource.data.keys().hasOnly(['uid', 'game', 'value'])
+        && request.resource.data.uid == request.auth.uid
+        && voteId == request.auth.uid + '_' + request.resource.data.game
+        && request.resource.data.value in [1, -1];
+
+      allow delete: if signedIn() && resource.data.uid == request.auth.uid;
+    }
+  }
+}
