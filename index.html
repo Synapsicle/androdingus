@@ -228,6 +228,24 @@ select {
 .profile-local-stats { margin-top: 18px; padding: 14px; border-radius: 10px; background: rgba(255,255,255,.06); }
 .profile-local-stats h3 { margin: 0 0 8px; font-size: 15px; }
 .profile-local-stats p { margin: 6px 0; }
+.profile-card { padding: 16px; border: 1px solid rgba(255,255,255,.12); border-radius: 14px; background: linear-gradient(135deg,rgba(89,134,218,.22),rgba(54,34,75,.72)); }
+.profile-card.theme-forest { background: linear-gradient(135deg,rgba(31,111,85,.48),rgba(24,43,52,.9)); }
+.profile-card.theme-sunset { background: linear-gradient(135deg,rgba(217,119,63,.42),rgba(108,43,81,.78)); }
+.profile-card.theme-arcade { background: linear-gradient(135deg,rgba(118,72,187,.42),rgba(30,48,93,.9)); }
+.profile-title { display: inline-block; margin: 5px 0 0; padding: 3px 8px; border: 1px solid rgba(255,255,255,.2); border-radius: 999px; background: rgba(0,0,0,.2); color: #e9d5ff; font-size: 12px; }
+.profile-comments { margin-top: 18px; }
+.profile-comments h3 { margin: 0 0 9px; }
+.profile-comment { padding: 10px; margin: 8px 0; border-radius: 9px; background: rgba(0,0,0,.2); overflow-wrap: anywhere; }
+.profile-comment-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 5px; }
+.profile-comment-head .muted { font-size: 12px; }
+.profile-comment p { margin: 0; white-space: pre-wrap; }
+.notification-row { display: flex; align-items: flex-start; gap: 10px; padding: 12px; margin: 8px 0; border: 1px solid rgba(255,255,255,.08); border-radius: 10px; background: rgba(255,255,255,.06); }
+.notification-row.unread { border-color: var(--accent); background: rgba(89,134,218,.15); }
+.notification-row .grow { flex: 1; min-width: 0; }
+.notification-row p { margin: 4px 0; overflow-wrap: anywhere; }
+.notification-row small { color: #b9c3d9; }
+.activity-feed { margin: 10px 0 16px; }
+.activity-feed .item { align-items: flex-start; }
 .activity-history { display: grid; grid-template-columns: repeat(7,minmax(0,1fr)); gap: 7px; margin-top: 10px; }
 .activity-day { min-width: 0; text-align: center; color: #b9c3d9; font-size: 10px; }
 .activity-day .progress { height: 6px; margin: 5px 0 3px; }
@@ -551,6 +569,7 @@ hr { border: none; border-top: 1px solid rgba(255,255,255,.12); margin: 18px 0; 
 }
 
 .dot.on { background: #3cb371; }
+.dot.away { background: #f0ad4e; }
 
 /* ---------- Achievements ---------- */
 .ach {
@@ -756,6 +775,9 @@ hr { border: none; border-top: 1px solid rgba(255,255,255,.12); margin: 18px 0; 
     .dashboard-feature { align-items: flex-start; }
     .dashboard-feature .dashboard-cover { flex-basis: 85px; height: 75px; }
     .dashboard-game { flex-basis: 150px; }
+    .notification-row { flex-wrap: wrap; }
+    .notification-row > .row-btns { flex-basis: 100%; margin-left: 32px !important; }
+    .profile-comment-head { align-items: flex-start; flex-wrap: wrap; }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -783,6 +805,7 @@ hr { border: none; border-top: 1px solid rgba(255,255,255,.12); margin: 18px 0; 
     <button class="action small ghost" id="achBtn">🏆 Achievements</button>
     <button class="action small ghost" id="boardBtn">📊 Leaderboards</button>
     <button class="action small ghost" id="friendsBtn">👥 Friends<span class="badge" id="friendBadge" hidden></span></button>
+    <button class="action small ghost" id="notificationsBtn" aria-label="Notifications">🔔 Notifications<span class="badge" id="notificationBadge" hidden></span></button>
     <button class="action small ghost" id="chatBtn" aria-controls="chat" aria-expanded="false">💬 Chat<span class="badge" id="chatBadge" hidden></span></button>
     <button class="action small ghost" id="reposBtn">🗂️ Game Repos</button>
     <button class="action small" id="accountBtn">Log in</button>
@@ -967,9 +990,11 @@ let registering = false;
 let syncedFavs = false;
 let friends = [];
 let incoming = [];
+let notifications = [];
 let myVotes = new Map();
 let unsubs = [];
 let heartbeat = null;
+let knownProfileLevel = null;
 
 let modalRefresh = null;
 let modalCleanup = null;
@@ -1093,6 +1118,13 @@ const NAME_COLORS = [
 ];
 
 const COLORS = ["#5986da","#e0527a","#e08a3c","#3cb371","#9b59d0","#17a2b8","#d4b106","#7f8c9a"];
+const PROFILE_THEMES = [
+    { id: "aurora", name: "Aurora" },
+    { id: "forest", name: "Forest" },
+    { id: "sunset", name: "Sunset" },
+    { id: "arcade", name: "Arcade" }
+];
+const PROFILE_TITLES = ["Casual Gamer", "Explorer", "Completionist", "Arcade Veteran", "Legendary Player"];
 
 const frameClass = id => (FRAMES.some(f => f.id === id) && id !== "none") ? `frame-${id}` : "";
 
@@ -1201,7 +1233,13 @@ function checkAchievements() {
         achievements: arrayUnion(...fresh.map(a => a.id)),
         achCount: have.size + fresh.length
     }).then(() => {
-        fresh.forEach(a => toast(`🏆 Achievement unlocked: ${a.icon} ${a.name}`));
+        fresh.forEach(a => {
+            toast(`🏆 Achievement unlocked: ${a.icon} ${a.name}`);
+            addUserNotification(currentUser.uid, {
+                type: "achievement", actorUid: currentUser.uid, actorName: profile.username,
+                body: `unlocked ${a.icon} ${a.name}`
+            }).catch(() => {});
+        });
         track("achievement_unlocked", { ids: fresh.map(a => a.id).join(",") });
     }).catch(err => {
         console.warn("Achievement save failed:", err);
@@ -1592,8 +1630,12 @@ function defaultProfile(name) {
         nameColor: "",
         bio: "",
         color: "#5986da",
+        profileTheme: "aurora",
+        profileTitle: "Casual Gamer",
+        profileVisibility: "public",
         favorites: [],
         muted: [],
+        blocked: [],
         recent: [],
         pinnedGames: [],
         pinnedAch: [],
@@ -1703,18 +1745,19 @@ function presenceText(p) {
     const played = p.lastPlayedAt?.toMillis?.() || 0;
 
     if (p.lastPlayed && now - played < 10 * 60000 && now - seen < 5 * 60000) {
-        return { online: true, text: `Playing ${p.lastPlayed}` };
+        return { online: true, away: false, text: `Playing ${p.lastPlayed}` };
     }
-    if (now - seen < 5 * 60000) return { online: true, text: "Online" };
+    if (now - seen < 5 * 60000) return { online: true, away: false, text: "Online" };
+    if (now - seen < 30 * 60000) return { online: false, away: true, text: "Away" };
 
     if (seen) {
         const m = Math.round((now - seen) / 60000);
         const text = m < 60 ? `Seen ${m}m ago`
             : m < 1440 ? `Seen ${Math.round(m / 60)}h ago`
             : `Seen ${Math.round(m / 1440)}d ago`;
-        return { online: false, text };
+        return { online: false, away: false, text };
     }
-    return { online: false, text: "Offline" };
+    return { online: false, away: false, text: "Offline" };
 }
 
 function startHeartbeat() {
@@ -1734,6 +1777,16 @@ function stopHeartbeat() {
 }
 
 /* ====================== Profiles ====================== */
+function unlockedProfileTitles(p) {
+    const level = getStats(p).level;
+    const achievements = len(p.achievements);
+    return PROFILE_TITLES.filter(title => title === "Casual Gamer"
+        || title === "Explorer" && len(p.playedIds) >= 10
+        || title === "Completionist" && achievements >= 10
+        || title === "Arcade Veteran" && level >= 10
+        || title === "Legendary Player" && level >= 25);
+}
+
 async function openProfile(uid) {
     const own = currentUser && uid === currentUser.uid;
     let p = own ? profile : null;
@@ -1750,6 +1803,26 @@ async function openProfile(uid) {
 
     if (!p) {
         toast("Profile not found.");
+        return;
+    }
+
+    const isFriend = currentUser && friends.some(f => f.uid === uid);
+    const blockedByMe = currentUser && (profile?.blocked || []).includes(uid);
+    const blockedMe = currentUser && (p.blocked || []).includes(currentUser.uid);
+    if (blockedByMe || blockedMe) {
+        openModal(h("h2", { textContent: "Player unavailable" }),
+            h("p", { class: "muted", textContent: "This profile is hidden because one of you has blocked the other." }));
+        return;
+    }
+
+    const visibility = ["public", "friends", "private"].includes(p.profileVisibility) ? p.profileVisibility : "public";
+    if (!own && (visibility === "private" || visibility === "friends" && !isFriend)) {
+        const actions = currentUser && !isFriend
+            ? [btn("➕ Send friend request", async () => toast(await sendRequest(uid)), "action")]
+            : [];
+        openModal(h("h2", { textContent: "🔒 Private profile" }),
+            h("p", { class: "muted", textContent: "This player shares profile details with friends only." }),
+            ...actions);
         return;
     }
 
@@ -1778,32 +1851,41 @@ async function openProfile(uid) {
     const actions = h("div", { class: "row-btns" });
 
     if (currentUser && !own) {
-        const isFriend = friends.some(f => f.uid === uid);
         if (isFriend) {
             actions.append(
                 btn("💬 Message", () => openDM(uid)),
+                btn("🎮 Invite to try a game", () => openGameInvite(uid)),
                 btn("Remove friend", async () => { await removeFriend(uid); openProfile(uid); })
             );
         } else {
             actions.append(btn("➕ Add friend", async () => toast(await sendRequest(uid))));
         }
 
+        actions.append(btn(blockedByMe ? "🔓 Unblock" : "🚫 Block", async () => {
+            await toggleBlock(uid);
+            if (!blockedByMe) closeModal();
+            else openProfile(uid);
+        }));
         const muted = (profile?.muted || []).includes(uid);
-        actions.append(btn(muted ? "🔊 Unmute" : "🔇 Mute", async () => {
+        actions.append(btn(muted ? "🔊 Unmute chat" : "🔇 Mute chat", async () => {
             await toggleMute(uid);
             openProfile(uid);
         }));
     }
 
-    const view = h("div", { style: `--accent:${p.color || "#5986da"}` },
+    const theme = PROFILE_THEMES.some(item => item.id === p.profileTheme) ? p.profileTheme : "aurora";
+    const unlockedTitles = unlockedProfileTitles(p);
+    const title = unlockedTitles.includes(p.profileTitle) ? p.profileTitle : "";
+    const view = h("div", { class: `profile-card theme-${theme}`, style: `--accent:${p.color || "#5986da"}` },
         h("div", { class: "profile-head" },
             avatarEl(p),
             h("div", { style: "flex:1;min-width:0" },
                 h("h2", { textContent: p.username }),
+                title ? h("span", { class: "profile-title", textContent: title }) : null,
                 h("div", { class: "muted", textContent: `Level ${s.level} • ${s.xp} XP` }),
                 h("div", { class: "xpbar" }, h("div", { style: `width:${s.into}%` })),
                 h("div", { class: "muted", style: "margin-top:6px" },
-                    h("span", { class: "dot" + (pres.online ? " on" : "") }), pres.text)
+                    h("span", { class: `dot${pres.online ? " on" : pres.away ? " away" : ""}`, "aria-label": pres.online ? "Online" : pres.away ? "Away" : "Offline" }), pres.text)
             )
         ),
         p.bio ? h("p", { textContent: p.bio, style: "overflow-wrap:anywhere" }) : h("p", { class: "muted", textContent: "No bio yet." }),
@@ -1845,8 +1927,90 @@ async function openProfile(uid) {
 
     const parts = [view];
     if (own) parts.push(h("hr"), editForm(p));
+    if (!own) parts.push(profileComments(uid));
 
     openModal(...parts);
+}
+
+function profileComments(uid) {
+    const root = h("section", { class: "profile-comments" }, h("h3", { textContent: "💬 Profile comments" }));
+    const list = h("div", { class: "muted", textContent: "Loading comments..." });
+    const canComment = currentUser && currentUser.uid !== uid;
+    const input = h("textarea", { maxLength: 300, placeholder: "Write a kind comment (300 characters max)" });
+    const err = h("p", { class: "err" });
+
+    const render = async () => {
+        try {
+            const snap = await getDocs(query(collection(db, "users", uid, "comments"), orderBy("createdAt", "desc"), limit(20)));
+            if (!root.isConnected) return;
+            const rows = snap.docs.map(item => ({ id: item.id, ...item.data() }));
+            list.className = rows.length ? "" : "muted";
+            list.replaceChildren(...(rows.length ? rows.map(comment => {
+                const ownComment = currentUser?.uid === comment.authorUid;
+                const isProfileOwner = currentUser?.uid === uid;
+                const created = comment.createdAt?.toDate?.().toLocaleString?.() || "Just now";
+                const actions = h("span", { class: "row-btns", style: "margin:0" },
+                    ownComment || isProfileOwner ? btn("Delete", async () => {
+                        if (!confirm("Delete this profile comment?")) return;
+                        try {
+                            await deleteDoc(doc(db, "users", uid, "comments", comment.id));
+                            render();
+                        } catch (ex) { toast(friendly(ex)); }
+                    }) : null,
+                    currentUser && !ownComment ? btn("Report", async () => {
+                        try {
+                            await addDoc(collection(db, "reports"), {
+                                reporter: currentUser.uid,
+                                reportedUid: comment.authorUid,
+                                reportedName: String(comment.authorName || "").slice(0, 20),
+                                commentId: comment.id,
+                                profileUid: uid,
+                                text: String(comment.text || "").slice(0, 300),
+                                createdAt: serverTimestamp()
+                            });
+                            toast("Thanks, the comment was reported.");
+                        } catch (ex) { toast(friendly(ex)); }
+                    }) : null
+                );
+                return h("article", { class: "profile-comment" },
+                    h("div", { class: "profile-comment-head" },
+                        h("div", {}, h("b", { textContent: comment.authorName || "Player" }),
+                            h("div", { class: "muted", textContent: created })), actions),
+                    h("p", { textContent: clean(comment.text || "") }));
+            }) : [h("p", { class: "muted", textContent: "No comments yet." })]));
+        } catch (ex) {
+            if (root.isConnected) list.replaceChildren(h("p", { class: "err", textContent: `Comments unavailable: ${friendly(ex)}` }));
+        }
+    };
+
+    if (canComment) {
+        root.append(h("form", { class: "form", async onsubmit(e) {
+            e.preventDefault();
+            if (!currentUser || !profile) return;
+            err.textContent = "";
+            const text = clean(input.value.trim().slice(0, 300));
+            if (!text) return;
+            try {
+                await addDoc(collection(db, "users", uid, "comments"), {
+                    authorUid: currentUser.uid,
+                    authorName: String(profile.username || "Player").slice(0, 20),
+                    text,
+                    createdAt: serverTimestamp()
+                });
+                input.value = "";
+                await render();
+                addUserNotification(uid, {
+                    type: "profile_comment",
+                    actorUid: currentUser.uid,
+                    actorName: profile.username,
+                    body: "left a comment on your profile"
+                }).catch(() => {});
+            } catch (ex) { err.textContent = friendly(ex); }
+        } }, input, err, h("button", { class: "action small", type: "submit", textContent: "Post comment" })));
+    }
+    root.append(list);
+    render();
+    return root;
 }
 
 function stat(value, label) {
@@ -1871,6 +2035,8 @@ function editForm(p) {
     let color = p.color || "#5986da";
     let frame = p.frame || "none";
     let nameColor = p.nameColor || "";
+    let profileTheme = PROFILE_THEMES.some(item => item.id === p.profileTheme) ? p.profileTheme : "aurora";
+    let profileTitle = unlockedProfileTitles(p).includes(p.profileTitle) ? p.profileTitle : "Casual Gamer";
     let pinnedGames = (p.pinnedGames || []).map(g => g.k);
     let pinnedAch = [...(p.pinnedAch || [])];
 
@@ -1928,6 +2094,17 @@ function editForm(p) {
     render();
 
     const bio = h("textarea", { maxLength: 160, placeholder: "Tell people about yourself (160 chars max)", value: p.bio || "" });
+    const themeSelect = h("select", {}, PROFILE_THEMES.map(theme => h("option", {
+        value: theme.id, textContent: theme.name, selected: theme.id === profileTheme
+    })));
+    const titleSelect = h("select", {}, unlockedProfileTitles(p).map(title => h("option", {
+        value: title, textContent: title, selected: title === profileTitle
+    })));
+    const visibilitySelect = h("select", {}, [
+        h("option", { value: "public", textContent: "Public", selected: (p.profileVisibility || "public") === "public" }),
+        h("option", { value: "friends", textContent: "Friends only", selected: p.profileVisibility === "friends" }),
+        h("option", { value: "private", textContent: "Private", selected: p.profileVisibility === "private" })
+    ]);
     const err = h("p", { class: "err" });
 
     return h("form", {
@@ -1938,6 +2115,9 @@ function editForm(p) {
             try {
                 await updateDoc(doc(db, "users", currentUser.uid), {
                     avatar, color, frame, nameColor,
+                    profileTheme: themeSelect.value,
+                    profileTitle: titleSelect.value,
+                    profileVisibility: visibilitySelect.value,
                     bio: bio.value.trim().slice(0, 160),
                     pinnedGames: pinnedGames.map(k => ({ k, n: String(names.get(k) || k).slice(0, 80) })),
                     pinnedAch
@@ -1952,6 +2132,9 @@ function editForm(p) {
         h("strong", { textContent: `Edit profile (Level ${level})` }),
         h("span", { class: "muted", textContent: "Avatar — more unlock as you level up" }), avatarPicker,
         h("span", { class: "muted", textContent: "Theme color" }), colorPicker,
+        h("span", { class: "muted", textContent: "Profile background" }), themeSelect,
+        h("span", { class: "muted", textContent: "Display title" }), titleSelect,
+        h("span", { class: "muted", textContent: "Profile visibility" }), visibilitySelect,
         h("span", { class: "muted", textContent: "Avatar frame" }), framePicker,
         h("span", { class: "muted", textContent: "Chat name color" }), namePicker,
         h("span", { class: "muted", textContent: "Bio" }), bio,
@@ -2068,6 +2251,157 @@ function openLeaderboards() {
     load(BOARDS[0]);
 }
 
+/* ====================== Notifications ====================== */
+const notificationBadge = document.getElementById("notificationBadge");
+const notificationsButton = document.getElementById("notificationsBtn");
+let notificationsOpen = false;
+
+async function addUserNotification(uid, data) {
+    if (!uid) return;
+    await addDoc(collection(db, "users", uid, "notifications"), {
+        type: String(data.type || "announcement").slice(0, 40),
+        actorUid: String(data.actorUid || "").slice(0, 128),
+        actorName: String(data.actorName || "Anderdingus Games").slice(0, 40),
+        body: String(data.body || "").slice(0, 180),
+        gameKey: String(data.gameKey || "").slice(0, 180),
+        gameName: String(data.gameName || "").slice(0, 100),
+        createdAt: serverTimestamp(),
+        read: false
+    });
+}
+
+function renderNotificationBadge() {
+    const count = notifications.filter(item => !item.read).length;
+    notificationBadge.hidden = !count;
+    notificationBadge.textContent = count > 9 ? "9+" : String(count);
+    notificationsButton.setAttribute("aria-label", count ? `Notifications, ${count} unread` : "Notifications");
+}
+
+function notificationTime(item) {
+    return item.createdAt?.toDate?.().toLocaleString?.() || "Just now";
+}
+
+async function openNotifications() {
+    if (!currentUser) {
+        openAuth("login");
+        return;
+    }
+
+    notificationsOpen = true;
+    const list = h("div");
+    const render = () => {
+        const rows = notifications.map(item => {
+            const label = item.type === "friend_request" ? "Friend request"
+                : item.type === "friend_accepted" ? "Friend request accepted"
+                : item.type === "message" ? "Direct message"
+                : item.type === "game_invite" ? "Game invitation"
+                : item.type === "game_invite_opened" ? "Game invitation opened"
+                : item.type === "achievement" ? "Achievement unlocked"
+                : item.type === "level_up" ? "Level up"
+                : item.type === "profile_comment" ? "Profile comment"
+                : item.type === "announcement" ? "Community announcement"
+                : "Notification";
+            const content = h("div", { class: "grow" },
+                h("b", { textContent: `${item.actorName || "Anderdingus Games"} · ${label}` }),
+                h("p", { textContent: item.body || "You have a new update." }),
+                h("small", { textContent: notificationTime(item) }));
+            const actions = [];
+
+            if (item.type === "friend_request") actions.push(btn("Friends", openFriends));
+            if (item.type === "message" && item.actorUid) actions.push(btn("Reply", () => openDM(item.actorUid)));
+            if (item.type === "game_invite" && item.gameKey) actions.push(btn("Play game", async () => {
+                const game = allGames.find(candidate => gameKey(candidate) === item.gameKey);
+                if (!game) {
+                    toast("That game isn't in the currently loaded repositories.");
+                    return;
+                }
+                updateDoc(doc(db, "users", currentUser.uid, "notifications", item.id), { read: true }).catch(() => {});
+                if (item.actorUid) addUserNotification(item.actorUid, {
+                    type: "game_invite_opened", actorUid: currentUser.uid, actorName: profile?.username,
+                    body: `opened your invitation to try ${item.gameName || game.name}`,
+                    gameKey: item.gameKey, gameName: item.gameName || game.name
+                }).catch(() => {});
+                launchGame(game);
+            }));
+            if (item.actorUid && !["game_invite", "message", "friend_request"].includes(item.type)) {
+                actions.push(btn("View profile", () => openProfile(item.actorUid)));
+            }
+            if (!item.read) actions.push(btn("Mark read", () => updateDoc(doc(db, "users", currentUser.uid, "notifications", item.id), { read: true }).catch(ex => toast(friendly(ex)))));
+
+            return h("article", { class: `notification-row${item.read ? "" : " unread"}` },
+                h("span", { textContent: item.type === "achievement" ? "🏆" : item.type === "game_invite" ? "🎮" : "🔔", "aria-hidden": "true" }),
+                content,
+                actions.length ? h("div", { class: "row-btns", style: "margin:0" }, actions) : null);
+        });
+        list.replaceChildren(...(rows.length ? rows : [h("p", { class: "muted", textContent: "You're all caught up." })]));
+    };
+
+    const markAll = btn("Mark all read", async () => {
+        const unreadItems = notifications.filter(item => !item.read);
+        try {
+            await Promise.all(unreadItems.map(item => updateDoc(doc(db, "users", currentUser.uid, "notifications", item.id), { read: true })));
+        } catch (ex) { toast(friendly(ex)); }
+    });
+    openModal(h("h2", { textContent: "🔔 Notifications" }),
+        h("div", { class: "row-btns", style: "margin-top:0" }, markAll), list);
+    modalRefresh = render;
+    modalCleanup = () => { notificationsOpen = false; };
+    render();
+}
+
+function startNotifications(uid) {
+    const q = query(collection(db, "users", uid, "notifications"), orderBy("createdAt", "desc"), limit(30));
+    unsubs.push(onSnapshot(q, snap => {
+        notifications = snap.docs.map(item => ({ id: item.id, ...item.data() }));
+        renderNotificationBadge();
+        if (notificationsOpen && modalRefresh) modalRefresh();
+    }, error => console.warn("Notification listener error:", error)));
+}
+
+function openGameInvite(uid) {
+    if (!currentUser || !friends.some(friend => friend.uid === uid)) {
+        toast("Game invites are available to friends only.");
+        return;
+    }
+    const available = candidateGames(profile);
+    const loadedKeys = new Set(allGames.map(game => gameKey(game)));
+    const savedGames = [...available.entries()]
+        .filter(([key]) => loadedKeys.has(key))
+        .map(([key, name]) => ({ key, name }));
+    const games = savedGames.length
+        ? savedGames
+        : allGames.slice(0, 50).map(game => ({ key: gameKey(game), name: game.name }));
+    if (!games.length) {
+        toast("Load the game catalog before sending an invite.");
+        return;
+    }
+
+    const select = h("select", {}, games.map(game => h("option", { value: game.key, textContent: game.name })));
+    const err = h("p", { class: "err" });
+    openModal(h("h2", { textContent: "🎮 Invite a friend to try a game" }),
+        h("p", { class: "muted", textContent: "This sends your friend a link to launch the same browser game; multiplayer depends on the game itself." }),
+        h("form", { class: "form", async onsubmit(e) {
+            e.preventDefault();
+            const game = games.find(item => item.key === select.value);
+            if (!game) return;
+            try {
+                const target = await getDoc(doc(db, "users", uid));
+                if (!target.exists() || (target.data().blocked || []).includes(currentUser.uid)
+                    || (profile?.blocked || []).includes(uid)) {
+                    err.textContent = "This player is unavailable for game invites.";
+                    return;
+                }
+                await addUserNotification(uid, {
+                    type: "game_invite", actorUid: currentUser.uid, actorName: profile.username,
+                    body: `invited you to try ${game.name}`,
+                    gameKey: game.key, gameName: game.name
+                });
+                toast("Game invite sent.");
+                closeModal();
+            } catch (ex) { err.textContent = friendly(ex); }
+        } }, select, err, h("button", { class: "action", type: "submit", textContent: "Send invite" })));
+}
+
 /* ====================== Friends ====================== */
 async function loadProfiles(uids) {
     await Promise.all(uids.map(async u => {
@@ -2084,16 +2418,21 @@ async function sendRequest(uid) {
     if (!currentUser || !profile) return "Log in first.";
     if (uid === currentUser.uid) return "That's you!";
     if (friends.some(f => f.uid === uid)) return "You're already friends.";
-
-    const reverse = incoming.find(r => r.from === uid);
-    if (reverse) {
-        await acceptRequest(reverse);
-        return "They had already sent you a request, so you're now friends!";
-    }
+    if ((profile.blocked || []).includes(uid)) return "Unblock this player before sending a request.";
 
     const id = `${currentUser.uid}_${uid}`;
 
     try {
+        const target = await getDoc(doc(db, "users", uid));
+        if (!target.exists()) return "That player profile could not be found.";
+        if ((target.data().blocked || []).includes(currentUser.uid)) return "This player isn't accepting friend requests from you.";
+
+        const reverse = incoming.find(r => r.from === uid);
+        if (reverse) {
+            await acceptRequest(reverse);
+            return "They had already sent you a request, so you're now friends!";
+        }
+
         const existing = await getDoc(doc(db, "friendRequests", id));
         if (existing.exists()) return "Request already sent.";
 
@@ -2104,6 +2443,10 @@ async function sendRequest(uid) {
             status: "pending",
             createdAt: serverTimestamp()
         });
+        addUserNotification(uid, {
+            type: "friend_request", actorUid: currentUser.uid, actorName: profile.username,
+            body: "sent you a friend request"
+        }).catch(() => {});
         return "Friend request sent!";
     } catch (ex) {
         return friendly(ex);
@@ -2112,11 +2455,24 @@ async function sendRequest(uid) {
 
 async function acceptRequest(r) {
     try {
+        if ((profile?.blocked || []).includes(r.from)) {
+            toast("Unblock this player before accepting their request.");
+            return;
+        }
+        const sender = await getDoc(doc(db, "users", r.from));
+        if (!sender.exists() || (sender.data().blocked || []).includes(currentUser.uid)) {
+            toast("This player is unavailable for friend requests.");
+            return;
+        }
         await setDoc(doc(db, "users", currentUser.uid, "friends", r.from), {
             uid: r.from,
             since: serverTimestamp()
         });
         await updateDoc(doc(db, "friendRequests", r.id), { status: "accepted" });
+        addUserNotification(r.from, {
+            type: "friend_accepted", actorUid: currentUser.uid, actorName: profile.username,
+            body: "accepted your friend request"
+        }).catch(() => {});
         toast(`You and ${r.fromName} are now friends!`);
     } catch (ex) {
         toast(friendly(ex));
@@ -2133,6 +2489,27 @@ async function removeFriend(uid) {
         await deleteDoc(doc(db, "users", currentUser.uid, "friends", uid));
         await deleteDoc(doc(db, "users", uid, "friends", currentUser.uid)).catch(() => {});
         toast("Friend removed.");
+    } catch (ex) {
+        toast(friendly(ex));
+    }
+}
+
+async function toggleBlock(uid) {
+    if (!currentUser || !profile || uid === currentUser.uid) return;
+    const blocked = (profile.blocked || []).includes(uid);
+    try {
+        await updateDoc(doc(db, "users", currentUser.uid), {
+            blocked: blocked ? arrayRemove(uid) : arrayUnion(uid)
+        });
+        profCache.delete(uid);
+        if (!blocked) {
+            if (friends.some(friend => friend.uid === uid)) await removeFriend(uid);
+            await Promise.all([
+                deleteDoc(doc(db, "friendRequests", `${currentUser.uid}_${uid}`)).catch(() => {}),
+                deleteDoc(doc(db, "friendRequests", `${uid}_${currentUser.uid}`)).catch(() => {})
+            ]);
+        }
+        toast(blocked ? "Player unblocked." : "Player blocked. Their messages and profile will be hidden here.");
     } catch (ex) {
         toast(friendly(ex));
     }
@@ -2187,36 +2564,66 @@ function openFriends() {
     const token = modalToken;
 
     const render = async () => {
-        await loadProfiles(friends.map(f => f.uid));
+        await loadProfiles([...friends.map(f => f.uid), ...incoming.map(request => request.from), ...(profile?.blocked || [])]);
         if (token !== modalToken) return;
 
-        const reqRows = incoming.map(r => h("div", { class: "item" },
+        const visibleIncoming = incoming.filter(r => !(profile?.blocked || []).includes(r.from)
+            && !(profCache.get(r.from)?.data?.blocked || []).includes(currentUser.uid));
+        const reqRows = visibleIncoming.map(r => h("div", { class: "item" },
             h("div", { class: "grow" }, h("b", { textContent: r.fromName }), h("div", { class: "muted", textContent: "wants to be your friend" })),
             btn("Accept", () => acceptRequest(r), "action small"),
             btn("Decline", () => declineRequest(r))
         ));
 
-        const friendRows = friends.map(f => {
+        const visibleFriends = friends.filter(f => !(profile?.blocked || []).includes(f.uid)
+            && !(profCache.get(f.uid)?.data?.blocked || []).includes(currentUser.uid));
+        const friendRows = visibleFriends.map(f => {
             const p = profCache.get(f.uid)?.data;
             if (!p) return h("div", { class: "item" }, h("div", { class: "grow muted", textContent: "Loading..." }));
             const pres = presenceText(p);
+            const privateProfile = p.profileVisibility === "private";
 
             return h("div", { class: "item" },
                 avatarEl(p, true),
                 h("div", { class: "grow" },
                     h("button", { class: "link", textContent: p.username, onclick: () => openProfile(f.uid) }),
-                    h("div", { class: "muted" }, h("span", { class: "dot" + (pres.online ? " on" : ""), "aria-label": pres.online ? "Online" : "Offline" }), pres.text),
-                    p.lastPlayed ? h("div", { class: "muted", textContent: `Last played: ${p.lastPlayed}` }) : null
+                    privateProfile ? h("div", { class: "muted", textContent: "Profile is private" })
+                        : h("div", { class: "muted" }, h("span", { class: `dot${pres.online ? " on" : pres.away ? " away" : ""}`, "aria-label": pres.online ? "Online" : pres.away ? "Away" : "Offline" }), pres.text),
+                    !privateProfile && p.lastPlayed ? h("div", { class: "muted", textContent: `Last played: ${p.lastPlayed}` }) : null
                 ),
-                btn("💬", () => openDM(f.uid))
+                btn("💬", () => openDM(f.uid)),
+                btn("🎮 Invite", () => openGameInvite(f.uid))
+            );
+        });
+
+        const activity = visibleFriends.map(friend => {
+            const p = profCache.get(friend.uid)?.data;
+            const recent = p?.recent?.[0];
+            if (!p || p.profileVisibility === "private" || !(recent?.n || p.lastPlayed)) return null;
+            return { friend, profile: p, game: recent?.n || p.lastPlayed, at: p.lastPlayedAt?.toMillis?.() || 0 };
+        }).filter(Boolean).sort((a, b) => b.at - a.at).slice(0, 10);
+        const blockedRows = (profile?.blocked || []).map(uid => {
+            const p = profCache.get(uid)?.data;
+            return h("div", { class: "item" },
+                h("div", { class: "grow", textContent: p?.username || "Blocked player" }),
+                btn("Unblock", async () => { await toggleBlock(uid); render(); })
             );
         });
 
         list.replaceChildren(
-            incoming.length ? h("h3", { textContent: `Requests (${incoming.length})` }) : null,
+            visibleIncoming.length ? h("h3", { textContent: `Requests (${visibleIncoming.length})` }) : null,
             ...reqRows,
-            h("h3", { textContent: `Friends (${friends.length})` }),
-            ...(friendRows.length ? friendRows : [h("p", { class: "muted", textContent: "No friends yet. Add someone by username, or click a name in chat." })])
+            h("h3", { textContent: `Friends (${visibleFriends.length})` }),
+            ...(friendRows.length ? friendRows : [h("p", { class: "muted", textContent: "No friends yet. Add someone by username, or click a name in chat." })]),
+            h("section", { class: "activity-feed" }, h("h3", { textContent: "📰 Friend activity" }),
+                ...(activity.length ? activity.map(item => h("div", { class: "item" },
+                    avatarEl(item.profile, true),
+                    h("div", { class: "grow" },
+                        h("button", { class: "link", textContent: item.profile.username, onclick: () => openProfile(item.friend.uid) }),
+                        h("div", { class: "muted", textContent: `Recently played ${item.game}` })))
+                ) : [h("p", { class: "muted", textContent: "Your friends' recent games will show here." })])),
+            blockedRows.length ? h("h3", { textContent: "Blocked players" }) : null,
+            ...blockedRows
         );
     };
 
@@ -2230,10 +2637,29 @@ function openFriends() {
 /* ====================== Direct messages ====================== */
 let lastDm = 0;
 
-function openDM(fuid) {
+async function openDM(fuid) {
     if (!currentUser || !profile) return;
+    if (!friends.some(friend => friend.uid === fuid)) {
+        toast("Direct messages are available to friends only.");
+        return;
+    }
+    if ((profile.blocked || []).includes(fuid)) {
+        toast("Unblock this player before messaging them.");
+        return;
+    }
+    try {
+        const target = await getDoc(doc(db, "users", fuid));
+        if (!target.exists() || (target.data().blocked || []).includes(currentUser.uid)) {
+            toast("This player is unavailable for direct messages.");
+            return;
+        }
+    } catch (ex) {
+        toast(friendly(ex));
+        return;
+    }
 
     const me = currentUser.uid;
+    const senderName = profile.username;
     const tid = [me, fuid].sort().join("_");
 
     const box = h("div", { class: "dm-box" });
@@ -2259,6 +2685,10 @@ function openDM(fuid) {
                 await addDoc(collection(db, "dms", tid, "messages"), {
                     from: me, text, createdAt: serverTimestamp()
                 });
+                addUserNotification(fuid, {
+                    type: "message", actorUid: me, actorName: senderName,
+                    body: "sent you a direct message"
+                }).catch(() => {});
             } catch (ex) {
                 toast(friendly(ex));
                 input.value = text;
@@ -2405,10 +2835,11 @@ function renderChat() {
     if (!currentUser) return;
 
     const muted = new Set(profile?.muted || []);
+    const blocked = new Set(profile?.blocked || []);
     const nearBottom =
         chatMessages.scrollHeight - chatMessages.scrollTop - chatMessages.clientHeight < 80;
 
-    const msgs = chatDocs.filter(m => !muted.has(m.uid));
+    const msgs = chatDocs.filter(m => !muted.has(m.uid) && !blocked.has(m.uid));
 
     chatMessages.replaceChildren(...(msgs.length
         ? msgs.map(messageEl)
@@ -2431,9 +2862,10 @@ function startChat() {
 
         if (!chatFirst && !chatOpen()) {
             const muted = new Set(profile?.muted || []);
+            const blocked = new Set(profile?.blocked || []);
             snap.docChanges().forEach(c => {
                 const m = c.doc.data();
-                if (c.type === "added" && !c.doc.metadata.hasPendingWrites && m.uid !== currentUser?.uid && !muted.has(m.uid)) {
+                if (c.type === "added" && !c.doc.metadata.hasPendingWrites && m.uid !== currentUser?.uid && !muted.has(m.uid) && !blocked.has(m.uid)) {
                     unread++;
                 }
             });
@@ -2729,7 +3161,8 @@ function renderDashboard() {
 
     if (visible.has("friends")) {
         const activity = friends.slice(0, 8).map(friend => ({ friend, profile: profCache.get(friend.uid)?.data }))
-            .filter(item => item.profile?.lastPlayed);
+            .filter(item => item.profile?.lastPlayed && item.profile.profileVisibility !== "private"
+                && !(item.profile.blocked || []).includes(currentUser?.uid));
         const friendsSection = h("section", { class: "dashboard-section" },
             h("h3", { textContent: "👥 Friends activity" }),
             activity.length
@@ -2812,7 +3245,8 @@ async function loadDashboardRank() {
 
 function loadDashboardFriends() {
     if (!currentUser || !friends.length) return;
-    loadProfiles(friends.slice(0, 8).map(friend => friend.uid)).then(renderDashboard);
+    const visible = friends.filter(friend => !(profile?.blocked || []).includes(friend.uid)).slice(0, 8);
+    loadProfiles(visible.map(friend => friend.uid)).then(renderDashboard);
 }
 
 /* ====================== Top bar buttons ====================== */
@@ -2830,8 +3264,9 @@ function renderAccountButton() {
 }
 
 function renderFriendBadge() {
-    friendBadge.hidden = incoming.length === 0;
-    friendBadge.textContent = String(incoming.length);
+    const count = incoming.filter(request => !(profile?.blocked || []).includes(request.from)).length;
+    friendBadge.hidden = count === 0;
+    friendBadge.textContent = count > 9 ? "9+" : String(count);
 }
 
 accountBtn.addEventListener("click", () => {
@@ -2845,6 +3280,7 @@ document.getElementById("chatClose").addEventListener("click", () => toggleChat(
 document.getElementById("achBtn").addEventListener("click", openAchievements);
 document.getElementById("boardBtn").addEventListener("click", openLeaderboards);
 document.getElementById("friendsBtn").addEventListener("click", openFriends);
+notificationsButton.addEventListener("click", openNotifications);
 document.getElementById("reposBtn").addEventListener("click", openRepositoryManager);
 
 /* ====================== Auth state ====================== */
@@ -2861,15 +3297,19 @@ function teardown() {
     unsubs = [];
     stopHeartbeat();
     profile = null;
+    knownProfileLevel = null;
     isAdmin = false;
     syncedFavs = false;
     friends = [];
     incoming = [];
+    notifications = [];
+    notificationsOpen = false;
     myVotes = new Map();
     chatDocs = [];
     unread = 0;
     setBadge();
     renderFriendBadge();
+    renderNotificationBadge();
 }
 
 onAuthStateChanged(auth, user => {
@@ -2879,7 +3319,7 @@ onAuthStateChanged(auth, user => {
     if (user) {
         // Profile
         unsubs.push(onSnapshot(doc(db, "users", user.uid), snap => {
-            const firstLoad = !profile;
+            const previousLevel = knownProfileLevel;
             profile = snap.exists() ? snap.data() : null;
             renderAccountButton();
 
@@ -2888,6 +3328,15 @@ onAuthStateChanged(auth, user => {
                 if (!registering && overlay.hidden) openUsernamePrompt();
                 return;
             }
+
+            const nextLevel = getStats(profile).level;
+            if (previousLevel !== null && nextLevel > previousLevel) {
+                addUserNotification(user.uid, {
+                    type: "level_up", actorUid: user.uid, actorName: profile.username,
+                    body: `reached level ${nextLevel}`
+                }).catch(() => {});
+            }
+            knownProfileLevel = nextLevel;
 
             applyTheme();
 
@@ -2912,7 +3361,7 @@ onAuthStateChanged(auth, user => {
                 if (allGames.length) filterGames();
             }
 
-            if (firstLoad) {
+            if (previousLevel === null) {
                 startHeartbeat();
                 if (!overlay.hidden && modalBody.querySelector("form") && modalToken) {
                     // finished sign-in / username claim
@@ -2928,6 +3377,7 @@ onAuthStateChanged(auth, user => {
 
         // Chat
         startChat();
+        startNotifications(user.uid);
 
         // Community ratings made by this user
         unsubs.push(onSnapshot(query(collection(db, "votes"), where("uid", "==", user.uid)), snap => {
