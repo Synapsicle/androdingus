@@ -67,6 +67,8 @@ body {
     background: var(--accent);
 }
 
+#categoryToggle { display: none; }
+
 .main {
     margin-left: 190px;
     padding: 25px;
@@ -367,6 +369,39 @@ select {
 .repo-item > div { min-width: 0; }
 .repo-item strong, .repo-item span { display: block; overflow-wrap: anywhere; }
 .repo-item span { color: #b9c3d9; font-size: 12px; margin-top: 3px; }
+.repo-toggle { display: flex; align-items: center; gap: 6px; flex: none; font-size: 12px; }
+.repo-toggle input { width: auto; }
+
+/* ---------- Game player ---------- */
+.game-player-overlay { padding: 0 !important; }
+.game-player-overlay #modal {
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    height: 100%;
+    max-height: 100vh;
+    padding: 14px;
+    border-radius: 0;
+    overflow: hidden;
+}
+.game-player-overlay #modalBody { display: flex; flex: 1; min-height: 0; }
+.game-player-content { display: flex; flex: 1; min-width: 0; min-height: 0; flex-direction: column; gap: 10px; }
+.player-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-right: 36px; }
+.player-heading { min-width: 0; }
+.player-heading h2 { margin: 0 0 4px; overflow-wrap: anywhere; }
+.player-category { display: inline-block; padding: 3px 8px; border-radius: 12px; background: rgba(255,255,255,.13); font-size: 12px; }
+.player-timer { display: inline-block; margin-left: 10px; color: #cbd5e1; font-variant-numeric: tabular-nums; }
+.player-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 6px; }
+.player-actions .action { padding: 8px 10px; font-size: 12px; }
+.player-actions .vote { width: auto; min-width: 90px; padding: 8px 10px; font-size: 12px; }
+.player-stage { flex: 1; min-height: 0; background: #000; border-radius: 8px; overflow: hidden; }
+.player-frame { display: block; width: 100%; height: 100%; border: 0; background: #000; }
+.player-report { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.player-report[hidden] { display: none; }
+.player-report select { max-width: 240px; padding: 8px; }
+.ach-progress { display: flex; align-items: center; gap: 8px; }
+.ach-progress .progress { flex: 1; }
+.ach-progress small { min-width: 48px; color: #cbd5e1; text-align: right; }
 
 /* ---------- Profile ---------- */
 .profile-head {
@@ -634,21 +669,25 @@ hr { border: none; border-top: 1px solid rgba(255,255,255,.12); margin: 18px 0; 
 
 @media(max-width: 700px) {
     .sidebar {
+        box-sizing: border-box;
         width: 100%;
         height: auto;
         position: relative;
-        display: flex;
-        flex-wrap: wrap;
-        justify-content: center;
+        padding: 10px 12px;
+        overflow: visible;
     }
 
-    .sidebar h2 {
+    .sidebar h2 { display: none; }
+    #categoryToggle { display: block; width: 100%; padding: 10px; border: 0; border-radius: 7px; background: rgba(255,255,255,.12); color: white; font: inherit; text-align: left; cursor: pointer; }
+    .sidebar > .category, .sidebar #categories { display: none; }
+    .sidebar.categories-open > .category { display: block; }
+    .sidebar.categories-open #categories { display: block; }
+
+    .category {
         width: 100%;
     }
 
-    .category {
-        width: auto;
-    }
+    #categories { max-height: 45vh; overflow-y: auto; }
 
     .main {
         margin-left: 0;
@@ -660,6 +699,10 @@ hr { border: none; border-top: 1px solid rgba(255,255,255,.12); margin: 18px 0; 
         justify-content: center;
         max-width: none;
     }
+
+    .game-player-overlay #modal { padding: 10px; }
+    .player-toolbar { align-items: flex-start; flex-direction: column; gap: 8px; padding-right: 34px; }
+    .player-actions { justify-content: flex-start; }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -676,6 +719,7 @@ hr { border: none; border-top: 1px solid rgba(255,255,255,.12); margin: 18px 0; 
 <body>
 
 <aside class="sidebar" aria-label="Game categories">
+    <button id="categoryToggle" type="button" aria-controls="categories" aria-expanded="false">☰ Categories</button>
     <h2>🎮 Categories</h2>
     <button class="category active" data-category="All" aria-pressed="true">All Games</button>
     <button class="category" data-category="Favorites" aria-pressed="false">⭐ Favorites</button>
@@ -828,6 +872,9 @@ let displayedGames = 0;
 const PAGE_SIZE = 60;
 let sortMode = "default";
 const rankCache = {};
+let rankLoadPromise = null;
+let hashStateToken = 0;
+let searchHashTimer = null;
 
 let favorites = new Set(
     JSON.parse(localStorage.getItem("anderdingus-favorites") || "[]")
@@ -847,6 +894,8 @@ let heartbeat = null;
 let modalRefresh = null;
 let modalCleanup = null;
 let modalToken = 0;
+let modalReturnFocus = null;
+let chatReturnFocus = null;
 const pendingAch = new Set();
 const profCache = new Map();
 
@@ -884,6 +933,7 @@ function h(tag, props = {}, ...kids) {
         if (k === "class") el.className = v;
         else if (k === "style") el.style.cssText = v;
         else if (k.startsWith("on")) el.addEventListener(k.slice(2), v);
+        else if (k.startsWith("aria-") || k.startsWith("data-") || k === "role") el.setAttribute(k, String(v));
         else el[k] = v;
     }
     kids.flat().forEach(c => { if (c != null && c !== false) el.append(c); });
@@ -1130,6 +1180,12 @@ function recordPlay(game, viaRandom) {
 
     setDoc(doc(db, "gameStats", sk(game)), { name, plays: increment(1) }, { merge: true })
         .catch(() => {});
+    if (rankCache.all) {
+        const id = sk(game);
+        const previous = rankCache.all.map.get(id) || {};
+        rankCache.all.map.set(id, { ...previous, name, plays: (previous.plays || 0) + 1 });
+        rankCache.all.at = Date.now();
+    }
 }
 
 /* ====================== Modal ====================== */
@@ -1143,13 +1199,46 @@ function runCleanup() {
     modalCleanup = null;
 }
 
+function focusableElements(root) {
+    return [...root.querySelectorAll('a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), iframe, [tabindex]:not([tabindex="-1"])')]
+        .filter(el => !el.hidden && !el.closest("[hidden]") && !el.closest("[inert]") && el.getClientRects().length > 0);
+}
+
+function trapFocus(event, root) {
+    const focusables = focusableElements(root);
+    if (!focusables.length) {
+        event.preventDefault();
+        root.focus?.();
+        return;
+    }
+
+    const first = focusables[0];
+    const last = focusables[focusables.length - 1];
+    if (event.shiftKey && (document.activeElement === first || !root.contains(document.activeElement))) {
+        event.preventDefault();
+        last.focus();
+    } else if (!event.shiftKey && (document.activeElement === last || !root.contains(document.activeElement))) {
+        event.preventDefault();
+        first.focus();
+    }
+}
+
 function openModal(...content) {
+    if (overlay.hidden) modalReturnFocus = document.activeElement;
     runCleanup();
     modalToken++;
     modalRefresh = null;
+    overlay.classList.remove("game-player-overlay");
+    modalBody.parentElement.classList.remove("game-player-modal");
     modalBody.replaceChildren(...content);
     overlay.hidden = false;
     modalBody.parentElement.scrollTop = 0;
+    const token = modalToken;
+    requestAnimationFrame(() => {
+        if (token === modalToken && !overlay.hidden) {
+            (focusableElements(modalBody.parentElement)[0] || modalBody.parentElement).focus();
+        }
+    });
 }
 
 function closeModal() {
@@ -1158,11 +1247,42 @@ function closeModal() {
     overlay.hidden = true;
     modalBody.replaceChildren();
     modalRefresh = null;
+    overlay.classList.remove("game-player-overlay");
+    modalBody.parentElement.classList.remove("game-player-modal");
+    const returnFocus = modalReturnFocus;
+    modalReturnFocus = null;
+    if (returnFocus?.isConnected) returnFocus.focus();
 }
 
 document.getElementById("modalClose").addEventListener("click", closeModal);
 overlay.addEventListener("click", e => { if (e.target === overlay) closeModal(); });
-document.addEventListener("keydown", e => { if (e.key === "Escape") closeModal(); });
+document.addEventListener("keydown", e => {
+    if (e.key === "Escape") {
+        if (!overlay.hidden) closeModal();
+        else if (chatOpen()) toggleChat(false);
+        return;
+    }
+
+    if (!overlay.hidden) {
+        if (e.key === "Tab") trapFocus(e, modalBody.parentElement);
+        return;
+    }
+    if (chatOpen()) {
+        if (e.key === "Tab") trapFocus(e, chatEl);
+        return;
+    }
+
+    const target = e.target;
+    const typing = target instanceof HTMLElement && (target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName));
+    if (typing) return;
+
+    if (e.key === "/") {
+        e.preventDefault();
+        searchInput.focus();
+    } else if (e.key.toLowerCase() === "r") {
+        document.getElementById("random").click();
+    }
+});
 
 /* ====================== Auth UI ====================== */
 function friendly(e) {
@@ -1636,16 +1756,22 @@ function openAchievements() {
         const secretsLeft = ACHIEVEMENTS.filter(a => a.secret && !have.has(a.id)).length;
 
         const list = visible.map(a => {
-            const v = Math.min(a.val(p, ctx), a.goal);
+            const v = Math.max(0, Math.min(Number(a.val(p, ctx)) || 0, a.goal));
             const done = have.has(a.id);
+            const progress = h("div", { class: "progress" }, h("div", { style: `width:${(v / a.goal) * 100}%` }));
+            progress.setAttribute("role", "progressbar");
+            progress.setAttribute("aria-label", `${a.name} progress`);
+            progress.setAttribute("aria-valuemin", "0");
+            progress.setAttribute("aria-valuemax", String(a.goal));
+            progress.setAttribute("aria-valuenow", String(v));
             return h("div", { class: "ach" + (done ? " done" : "") },
                 h("div", { class: "icon", textContent: a.icon }),
                 h("div", { class: "info" },
                     h("b", { textContent: a.name }), h("br"),
                     h("small", { textContent: a.desc }),
-                    h("div", { class: "progress" }, h("div", { style: `width:${(v / a.goal) * 100}%` }))
+                    done ? null : h("div", { class: "ach-progress" }, progress, h("small", { textContent: `${v}/${a.goal}` }))
                 ),
-                h("div", { textContent: done ? "✅" : `${v}/${a.goal}` })
+                h("div", { textContent: done ? "✅" : "" })
             );
         });
 
@@ -1854,7 +1980,8 @@ function openFriends() {
                 avatarEl(p, true),
                 h("div", { class: "grow" },
                     h("button", { class: "link", textContent: p.username, onclick: () => openProfile(f.uid) }),
-                    h("div", { class: "muted" }, h("span", { class: "dot" + (pres.online ? " on" : "") }), pres.text)
+                    h("div", { class: "muted" }, h("span", { class: "dot" + (pres.online ? " on" : ""), "aria-label": pres.online ? "Online" : "Offline" }), pres.text),
+                    p.lastPlayed ? h("div", { class: "muted", textContent: `Last played: ${p.lastPlayed}` }) : null
                 ),
                 btn("💬", () => openDM(f.uid))
             );
@@ -1962,17 +2089,26 @@ function setBadge() {
 function toggleChat(force) {
     const open = force ?? !chatOpen();
     const chatButton = document.getElementById("chatBtn");
+    const wasOpen = chatOpen();
 
-    if (!open && chatEl.contains(document.activeElement)) chatButton.focus();
+    if (open && !wasOpen) chatReturnFocus = document.activeElement;
     chatEl.classList.toggle("open", open);
     chatEl.inert = !open;
     chatButton.setAttribute("aria-expanded", String(open));
 
     if (open) {
+        chatEl.setAttribute("role", "dialog");
+        chatEl.setAttribute("aria-modal", "true");
         unread = 0;
         setBadge();
         chatMessages.scrollTop = chatMessages.scrollHeight;
-        if (currentUser) chatInput.focus();
+        if (currentUser && !chatForm.hidden) chatInput.focus();
+        else document.getElementById("chatClose").focus();
+    } else {
+        chatEl.removeAttribute("aria-modal");
+        const returnFocus = chatReturnFocus;
+        chatReturnFocus = null;
+        if (returnFocus?.isConnected) returnFocus.focus();
     }
 }
 
@@ -2369,11 +2505,6 @@ onAuthStateChanged(auth, user => {
         document.documentElement.style.setProperty("--accent", "#5986da");
         favorites = new Set(JSON.parse(localStorage.getItem("anderdingus-favorites") || "[]"));
 
-        if (sortMode === "top" || sortMode === "played") {
-            sortMode = "default";
-            sortSel.value = "default";
-        }
-
         if (allGames.length) filterGames();
         renderDaily();
         renderRecent();
@@ -2437,6 +2568,7 @@ function readCustomRepositories() {
         return saved.reduce((repositories, item) => {
             try {
                 const repo = normalizeRepository(item.catalogUrl || item.url, item.name);
+                repo.enabled = item.enabled !== false;
                 if (!repositories.some(existing => existing.id === repo.id)) repositories.push(repo);
             } catch {}
             return repositories;
@@ -2497,14 +2629,15 @@ async function fetchRepositoryGames(repo) {
     }
 }
 
-async function reloadCatalogs() {
+async function reloadCatalogs(prefetched = new Map()) {
     const token = ++catalogLoadToken;
     const repos = repositoryList();
+    const enabledRepos = repos.filter(repo => repo.id === "official" || repo.enabled !== false);
     status.textContent = "Loading game repositories...";
 
-    const results = await Promise.all(repos.map(async repo => {
+    const results = await Promise.all(enabledRepos.map(async repo => {
         try {
-            return { repo, games: await fetchRepositoryGames(repo) };
+            return { repo, games: prefetched.get(repo.id) || await fetchRepositoryGames(repo) };
         } catch (error) {
             return { repo, error };
         }
@@ -2517,6 +2650,8 @@ async function reloadCatalogs() {
         result.repo.id,
         result.error ? `Could not load: ${result.error.message}` : `${result.games.length.toLocaleString()} games loaded`
     ]));
+    repos.filter(repo => repo.id !== "official" && repo.enabled === false)
+        .forEach(repo => repositoryLoadStatus.set(repo.id, "Disabled"));
 
     buildCategories();
     filterGames();
@@ -2531,12 +2666,14 @@ async function reloadCatalogs() {
 }
 
 async function initialize() {
+    restoreHashState();
     await reloadCatalogs();
 }
 
 function buildCategories() {
     const counts = {};
     categoriesContainer.replaceChildren();
+    const previousCategory = currentCategory;
 
     allGames.forEach(game => {
         const category = game.category || "Other";
@@ -2570,13 +2707,37 @@ function buildCategories() {
         button.classList.toggle("active", selected);
         button.setAttribute("aria-pressed", String(selected));
     });
+    if (previousCategory !== currentCategory) writeHashState();
 }
 
 function renderRepositoryList(container) {
     container.replaceChildren(...repositoryList().map(repo => {
         const info = h("div", {},
             h("strong", { textContent: repo.name }),
-            h("span", { textContent: `${repo.catalogUrl} • ${repositoryLoadStatus.get(repo.id) || "Not loaded yet"}` })
+            h("span", { textContent: `${repo.catalogUrl} • ${repositoryLoadStatus.get(repo.id) || (repo.enabled === false ? "Disabled" : "Not loaded yet")}` })
+        );
+        const toggle = repo.id === "official" ? null : h("label", { class: "repo-toggle" },
+            h("input", {
+                type: "checkbox",
+                checked: repo.enabled !== false,
+                "aria-label": `Enable ${repo.name}`,
+                onchange: async event => {
+                    const previous = customRepositories;
+                    customRepositories = customRepositories.map(item => item.id === repo.id
+                        ? { ...item, enabled: event.target.checked }
+                        : item);
+                    try {
+                        saveCustomRepositories();
+                        await reloadCatalogs();
+                        renderRepositoryList(container);
+                    } catch (error) {
+                        customRepositories = previous;
+                        toast(error.message);
+                        renderRepositoryList(container);
+                    }
+                }
+            }),
+            "Enabled"
         );
         const remove = repo.id === "official" ? null : btn("Remove", async () => {
             if (!confirm(`Remove ${repo.name} from your repositories?`)) return;
@@ -2591,7 +2752,7 @@ function renderRepositoryList(container) {
                 toast(error.message);
             }
         }, "action danger small");
-        return h("div", { class: "repo-item" }, info, remove);
+        return h("div", { class: "repo-item" }, info, toggle, remove);
     }));
 }
 
@@ -2614,19 +2775,24 @@ function openRepositoryManager() {
             addButton.disabled = true;
 
             try {
+                const enteredUrl = new URL(url.value.trim());
+                if (enteredUrl.protocol !== "https:" || enteredUrl.username || enteredUrl.password) {
+                    throw new Error("Repositories must use a complete HTTPS URL without embedded credentials.");
+                }
                 const repo = normalizeRepository(url.value);
                 if (repo.catalogUrl === DEFAULT_REPOSITORY.catalogUrl || customRepositories.some(item => item.id === repo.id)) {
                     throw new Error("That repository has already been added.");
                 }
 
+                const validatedGames = await fetchRepositoryGames(repo);
                 const previous = customRepositories;
-                customRepositories = [...customRepositories, repo];
+                customRepositories = [...customRepositories, { ...repo, enabled: true }];
                 try { saveCustomRepositories(); }
                 catch (saveError) {
                     customRepositories = previous;
                     throw saveError;
                 }
-                const result = await reloadCatalogs();
+                const result = await reloadCatalogs(new Map([[repo.id, validatedGames]]));
                 const loaded = result?.loadedRepos.some(item => item.repo.id === repo.id);
                 if (!loaded) {
                     const failed = result?.failedRepos.find(item => item.repo.id === repo.id);
@@ -2681,19 +2847,34 @@ function selectCategory(category) {
         button.setAttribute("aria-pressed", String(selected));
     });
 
+    const sidebar = document.querySelector(".sidebar");
+    sidebar.classList.remove("categories-open");
+    document.getElementById("categoryToggle").setAttribute("aria-expanded", "false");
+    writeHashState();
     filterGames();
 }
 
 /* ---------- Sorting ---------- */
 async function loadRank(mode) {
-    const c = rankCache[mode];
-    if (c && Date.now() - c.at < 300000) return;
+    if (!["top", "played"].includes(mode)) return;
+    if (rankCache.all && Date.now() - rankCache.all.at < 300000) return rankCache.all;
 
-    const field = mode === "top" ? "up" : "plays";
-    const snap = await getDocs(query(collection(db, "gameStats"), orderBy(field, "desc"), limit(300)));
-    const map = new Map();
-    snap.forEach(d => map.set(d.id, d.data()));
-    rankCache[mode] = { map, at: Date.now() };
+    if (!rankLoadPromise) {
+        const request = getDocs(collection(db, "gameStats")).then(snap => {
+            const map = new Map();
+            snap.forEach(d => map.set(d.id, d.data()));
+            const cached = { map, at: Date.now() };
+            rankCache.all = cached;
+            rankCache.top = cached;
+            rankCache.played = cached;
+            return cached;
+        });
+        rankLoadPromise = request;
+    }
+
+    const request = rankLoadPromise;
+    try { return await request; }
+    finally { if (rankLoadPromise === request) rankLoadPromise = null; }
 }
 
 function applySort(list) {
@@ -2701,16 +2882,14 @@ function applySort(list) {
     if (sortMode === "za") return list.sort((a, b) => String(b.name).localeCompare(String(a.name)));
 
     if (sortMode === "top" || sortMode === "played") {
-        const map = rankCache[sortMode]?.map;
-        if (!map) return list;
+        const map = rankCache.all?.map;
 
         const score = g => {
-            const s = map.get(sk(g));
-            if (!s) return -1e9;
-            return sortMode === "top" ? (s.up || 0) - (s.down || 0) : (s.plays || 0);
+            const s = map?.get(sk(g));
+            return sortMode === "top" ? (s?.up || 0) - (s?.down || 0) : (s?.plays || 0);
         };
 
-        return list.sort((a, b) => score(b) - score(a));
+        return list.sort((a, b) => score(b) - score(a) || String(a.name).localeCompare(String(b.name)));
     }
 
     return list;
@@ -2720,24 +2899,73 @@ sortSel.addEventListener("change", async () => {
     const mode = sortSel.value;
 
     if (mode === "top" || mode === "played") {
-        if (!currentUser) {
-            toast("Log in to see community rankings.");
-            sortSel.value = sortMode;
-            return;
-        }
-
         try {
             await loadRank(mode);
         } catch (ex) {
-            toast(friendly(ex));
-            sortSel.value = sortMode;
-            return;
+            toast(currentUser ? friendly(ex) : "Sign in to load community rankings.");
         }
     }
 
     sortMode = mode;
+    writeHashState();
     filterGames();
 });
+
+const SORT_MODES = new Set(["default", "az", "za", "top", "played"]);
+
+function writeHashState() {
+    const params = new URLSearchParams();
+    if (currentCategory !== "All") params.set("cat", currentCategory);
+    if (searchInput.value.trim()) params.set("q", searchInput.value.trim());
+    if (sortMode !== "default") params.set("sort", sortMode);
+    const state = params.toString();
+    const nextUrl = `${location.pathname}${location.search}${state ? `#${state}` : ""}`;
+    history.replaceState(null, "", nextUrl);
+}
+
+function restoreHashState() {
+    const params = new URLSearchParams(location.hash.slice(1));
+    const requestedCategory = params.get("cat") || "All";
+    const hasCategory = ["All", "Favorites"].includes(requestedCategory) || allGames.some(game => game.category === requestedCategory);
+    currentCategory = allGames.length && !hasCategory ? "All" : requestedCategory;
+    searchInput.value = params.get("q") || "";
+    sortMode = SORT_MODES.has(params.get("sort")) ? params.get("sort") : "default";
+    sortSel.value = sortMode;
+
+    document.querySelectorAll(".category").forEach(button => {
+        const selected = button.dataset.category === currentCategory;
+        button.classList.toggle("active", selected);
+        button.setAttribute("aria-pressed", String(selected));
+    });
+
+    const token = ++hashStateToken;
+    const render = () => { if (token === hashStateToken) filterGames(); };
+    if (sortMode === "top" || sortMode === "played") {
+        loadRank(sortMode).then(render).catch(error => {
+            if (token === hashStateToken) toast(currentUser
+                ? "Could not load community rankings: " + friendly(error)
+                : "Sign in to load community rankings.");
+            render();
+        });
+    } else {
+        render();
+    }
+    if (currentCategory !== requestedCategory) writeHashState();
+}
+
+window.addEventListener("hashchange", restoreHashState);
+
+function clearCatalogFilters() {
+    currentCategory = "All";
+    searchInput.value = "";
+    document.querySelectorAll(".category").forEach(button => {
+        const selected = button.dataset.category === "All";
+        button.classList.toggle("active", selected);
+        button.setAttribute("aria-pressed", String(selected));
+    });
+    writeHashState();
+    filterGames();
+}
 
 function filterGames() {
     const query = searchInput.value.toLowerCase().trim();
@@ -2767,12 +2995,13 @@ function filterGames() {
     if (filteredGames.length) {
         renderMore();
     } else {
-        gamesContainer.appendChild(h("p", {
-            class: "empty-state",
-            textContent: allGames.length
+        const canClear = allGames.length > 0 && (searchInput.value.trim() || !["All", "Favorites"].includes(currentCategory));
+        gamesContainer.appendChild(h("div", { class: "empty-state" },
+            h("p", { textContent: allGames.length
                 ? "No games match these filters. Try another category or search."
-                : "No games are available right now."
-        }));
+                : "No games are available right now." }),
+            canClear ? h("button", { class: "action small", type: "button", textContent: "Clear filters", onclick: clearCatalogFilters }) : null
+        ));
     }
 
     status.textContent =
@@ -2802,6 +3031,8 @@ async function vote(game, value) {
     const vref = doc(db, "votes", `${currentUser.uid}_${id}`);
     const sref = doc(db, "gameStats", id);
     let firstVote = false;
+    let oldVoteValue = 0;
+    let nextVoteValue = 0;
 
     try {
         await runTransaction(db, async tx => {
@@ -2811,6 +3042,8 @@ async function vote(game, value) {
             const old = v.exists() ? v.data().value : 0;
             const nv = old === value ? 0 : value;
             firstVote = !v.exists();
+            oldVoteValue = old;
+            nextVoteValue = nv;
 
             const cur = s.exists() ? s.data() : {};
             let up = cur.up || 0;
@@ -2827,7 +3060,20 @@ async function vote(game, value) {
             else tx.set(vref, { uid: currentUser.uid, game: id, value: nv });
         });
 
-        delete rankCache.top;
+        if (rankCache.all) {
+            const previous = rankCache.all.map.get(id) || {};
+            rankCache.all.map.set(id, {
+                ...previous,
+                name: String(game.name).slice(0, 80),
+                up: Math.max(0, (previous.up || 0) - (oldVoteValue === 1 ? 1 : 0) + (nextVoteValue === 1 ? 1 : 0)),
+                down: Math.max(0, (previous.down || 0) - (oldVoteValue === -1 ? 1 : 0) + (nextVoteValue === -1 ? 1 : 0))
+            });
+            rankCache.all.at = Date.now();
+        }
+        if (nextVoteValue === 0) myVotes.delete(id);
+        else myVotes.set(id, nextVoteValue);
+        updateVoteButtons();
+        if (sortMode === "top") filterGames();
 
         if (firstVote) {
             updateDoc(doc(db, "users", currentUser.uid), { votesCast: increment(1) }).catch(() => {});
@@ -2963,28 +3209,187 @@ function toggleFavorite(id) {
     filterGames();
 }
 
-function launchGame(game, viaRandom = false) {
+function resolveGameURL(game) {
     let gameURL;
     try {
         gameURL = new URL(String(game.file).replace(/^\/+/, ""), game.repoBase || DEFAULT_REPOSITORY.baseUrl);
         if (!["http:", "https:"].includes(gameURL.protocol)) throw new Error("Unsupported game URL.");
     } catch {
-        toast("This game has an invalid launch URL.");
+        throw new Error("This game has an invalid launch URL.");
+    }
+    return gameURL;
+}
+
+function openGamePlayer(game, viaRandom = false) {
+    let gameURL;
+    try { gameURL = resolveGameURL(game); }
+    catch (error) {
+        toast(error.message);
         return;
     }
 
-    const gameTab = window.open("about:blank", "_blank");
+    const gameId = sk(game);
+    const timer = h("span", { class: "player-timer", "aria-live": "off", textContent: "Session 00:00" });
+    const title = h("h2", { textContent: game.name });
+    const heading = h("div", { class: "player-heading" },
+        title,
+        h("span", { class: "player-category", textContent: game.category || "Other" }),
+        timer
+    );
+    const favoriteButton = h("button", { class: "action ghost", type: "button" });
+    const updateFavoriteButton = () => {
+        const selected = favorites.has(gameKey(game));
+        favoriteButton.textContent = selected ? "⭐ Favorited" : "☆ Favorite";
+        favoriteButton.setAttribute("aria-pressed", String(selected));
+        favoriteButton.setAttribute("aria-label", `${selected ? "Remove" : "Add"} ${game.name} ${selected ? "from" : "to"} favorites`);
+    };
+    favoriteButton.addEventListener("click", () => {
+        toggleFavorite(gameKey(game));
+        updateFavoriteButton();
+    });
+    updateFavoriteButton();
 
-    if (!gameTab) {
-        alert("Please allow pop-ups for Anderdingus Games!");
-        return;
-    }
+    const upvoteButton = h("button", {
+        class: "vote" + (myVotes.get(gameId) === 1 ? " on" : ""),
+        type: "button",
+        textContent: "👍 Upvote",
+        title: "Upvote this game",
+        onclick: () => vote(game, 1)
+    });
+    upvoteButton.dataset.game = gameId;
+    upvoteButton.dataset.value = "1";
+    upvoteButton.setAttribute("aria-label", `Upvote ${game.name}`);
+    upvoteButton.setAttribute("aria-pressed", String(myVotes.get(gameId) === 1));
 
-    gameTab.opener = null;
-    gameTab.location.replace(gameURL.href);
+    const reportIssue = h("button", {
+        class: "action ghost",
+        type: "button",
+        textContent: "⚑ Report Issue",
+        disabled: !currentUser,
+        title: currentUser ? "Report a problem with this game" : "Log in to report an issue"
+    });
+    const reportKind = h("select", { "aria-label": "Issue type" },
+        h("option", { value: "dead_link", textContent: "Dead link" }),
+        h("option", { value: "blocked_embed", textContent: "Blocked embed" }),
+        h("option", { value: "wrong_category", textContent: "Wrong category" })
+    );
+    const reportError = h("span", { class: "err", role: "alert" });
+    const reportForm = h("form", {
+        class: "player-report",
+        hidden: true,
+        onsubmit: async event => {
+            event.preventDefault();
+            if (!currentUser) return;
+            reportError.textContent = "";
+            const submit = reportForm.querySelector('button[type="submit"]');
+            submit.disabled = true;
+            try {
+                await addDoc(collection(db, "reports"), {
+                    type: "game_issue",
+                    reporter: currentUser.uid,
+                    reporterName: String(profile?.username || "").slice(0, 20),
+                    gameId,
+                    gameKey: gameKey(game),
+                    gameName: String(game.name || "").slice(0, 80),
+                    category: String(game.category || "Other").slice(0, 40),
+                    issue: reportKind.value,
+                    repoId: game.repoId || "official",
+                    gameUrl: gameURL.href,
+                    createdAt: serverTimestamp()
+                });
+                reportForm.hidden = true;
+                toast("Thanks, the game issue was reported.");
+            } catch (error) {
+                reportError.textContent = friendly(error);
+            } finally {
+                submit.disabled = false;
+            }
+        }
+    }, reportKind, h("button", { class: "action small", type: "submit", textContent: "Submit report" }), reportError);
+    reportIssue.addEventListener("click", () => {
+        if (!currentUser) return;
+        reportForm.hidden = !reportForm.hidden;
+        if (!reportForm.hidden) reportKind.focus();
+    });
+
+    const reload = h("button", {
+        class: "action ghost",
+        type: "button",
+        textContent: "↻ Reload",
+        onclick: () => { iframe.src = gameURL.href; }
+    });
+    const fullscreen = h("button", { class: "action ghost", type: "button", textContent: "⛶ Fullscreen" });
+    const openTab = h("button", {
+        class: "action ghost",
+        type: "button",
+        textContent: "↗ Open in New Tab",
+        onclick() {
+            const tab = window.open(gameURL.href, "_blank");
+            if (!tab) toast("Pop-up blocked. Allow pop-ups to open this game in a new tab.");
+            else tab.opener = null;
+        }
+    });
+    const controls = h("div", { class: "player-actions" }, favoriteButton, upvoteButton, reportIssue, reload, fullscreen, openTab);
+    const toolbar = h("div", { class: "player-toolbar" }, heading, controls);
+    const iframe = h("iframe", {
+        class: "player-frame",
+        title: `${game.name} game player`,
+        src: gameURL.href,
+        allow: "autoplay; fullscreen; gamepad; clipboard-read; clipboard-write",
+        allowFullscreen: true,
+        referrerPolicy: "strict-origin-when-cross-origin"
+    });
+    const stage = h("div", { class: "player-stage" }, iframe);
+    const content = h("div", { class: "game-player-content" }, toolbar, reportForm, stage);
+
+    openModal(content);
+    overlay.classList.add("game-player-overlay");
+    modalBody.parentElement.classList.add("game-player-modal");
+
+    let elapsed = 0;
+    let activeSince = document.visibilityState === "visible" ? Date.now() : null;
+    const updateTimer = () => {
+        const seconds = Math.floor((elapsed + (activeSince === null ? 0 : Date.now() - activeSince)) / 1000);
+        const minutes = Math.floor(seconds / 60);
+        const hours = Math.floor(minutes / 60);
+        timer.textContent = `Session ${hours ? `${String(hours).padStart(2, "0")}:` : ""}${String(minutes % 60).padStart(2, "0")}:${String(seconds % 60).padStart(2, "0")}`;
+    };
+    const onVisibilityChange = () => {
+        if (document.visibilityState === "hidden" && activeSince !== null) {
+            elapsed += Date.now() - activeSince;
+            activeSince = null;
+        } else if (document.visibilityState === "visible" && activeSince === null) {
+            activeSince = Date.now();
+        }
+        updateTimer();
+    };
+    const onFullscreenChange = () => {
+        fullscreen.textContent = document.fullscreenElement ? "⛶ Exit Fullscreen" : "⛶ Fullscreen";
+    };
+    fullscreen.addEventListener("click", async () => {
+        try {
+            if (document.fullscreenElement) await document.exitFullscreen();
+            else await content.requestFullscreen();
+        } catch { toast("Fullscreen is not available in this browser."); }
+    });
+    document.addEventListener("visibilitychange", onVisibilityChange);
+    document.addEventListener("fullscreenchange", onFullscreenChange);
+    const timerInterval = setInterval(updateTimer, 1000);
+    modalCleanup = () => {
+        clearInterval(timerInterval);
+        document.removeEventListener("visibilitychange", onVisibilityChange);
+        document.removeEventListener("fullscreenchange", onFullscreenChange);
+        if (document.fullscreenElement && content.contains(document.fullscreenElement)) document.exitFullscreen().catch(() => {});
+        overlay.classList.remove("game-player-overlay");
+        modalBody.parentElement.classList.remove("game-player-modal");
+    };
 
     recordPlay(game, viaRandom);
     track("play_game", { game_name: game.name, game_category: game.category || "Other" });
+}
+
+function launchGame(game, viaRandom = false) {
+    openGamePlayer(game, viaRandom);
 }
 
 document.getElementById("random").addEventListener("click", () => {
@@ -2996,12 +3401,23 @@ document.getElementById("random").addEventListener("click", () => {
     launchGame(game, true);
 });
 
-searchInput.addEventListener("input", filterGames);
+searchInput.addEventListener("input", () => {
+    filterGames();
+    clearTimeout(searchHashTimer);
+    searchHashTimer = setTimeout(writeHashState, 180);
+});
 
 document.querySelectorAll(".category[data-category]").forEach(button => {
     button.addEventListener("click", () => {
         selectCategory(button.dataset.category);
     });
+});
+
+const categorySidebar = document.querySelector(".sidebar");
+const categoryToggle = document.getElementById("categoryToggle");
+categoryToggle.addEventListener("click", () => {
+    const expanded = categorySidebar.classList.toggle("categories-open");
+    categoryToggle.setAttribute("aria-expanded", String(expanded));
 });
 
 /* ====================== PWA ====================== */
