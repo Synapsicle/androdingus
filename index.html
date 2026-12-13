@@ -186,6 +186,54 @@ select {
     padding-bottom: 6px;
 }
 
+/* ---------- Personalized dashboard ---------- */
+#dashboard { margin: 0 0 28px; }
+.dashboard-head { display: flex; align-items: center; justify-content: space-between; gap: 14px; margin: 0 0 12px; }
+.dashboard-head h2 { margin: 0 0 4px; font-size: 22px; }
+.dashboard-head p, .dashboard-note { margin: 0; color: #b9c3d9; font-size: 13px; }
+.dashboard-section { margin: 0 0 20px; }
+.dashboard-section h3 { margin: 0 0 9px; font-size: 16px; }
+.dashboard-section > p { margin: -4px 0 10px; color: #b9c3d9; font-size: 12px; }
+.dashboard-shelf { display: flex; gap: 10px; overflow-x: auto; padding: 2px 2px 8px; }
+.dashboard-game {
+    flex: 0 0 168px;
+    min-width: 0;
+    padding: 9px;
+    border: 1px solid rgba(255,255,255,.1);
+    border-radius: 11px;
+    background: rgba(0,0,0,.28);
+    color: white;
+    text-align: left;
+    cursor: pointer;
+}
+.dashboard-game:hover, .dashboard-friend:hover { background: rgba(255,255,255,.12); border-color: var(--accent); }
+.dashboard-cover { height: 82px; display: grid; place-items: center; overflow: hidden; border-radius: 7px; background: linear-gradient(135deg,#414d75,#69458c); font-size: 34px; }
+.dashboard-cover img { width: 100%; height: 100%; object-fit: cover; }
+.dashboard-game strong, .dashboard-game small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dashboard-game strong { margin-top: 8px; font-size: 13px; }
+.dashboard-game small { margin-top: 3px; color: #b9c3d9; font-size: 11px; }
+.dashboard-feature { display: flex; align-items: center; gap: 14px; padding: 14px; border: 1px solid rgba(255,255,255,.12); border-radius: 12px; background: linear-gradient(120deg,rgba(89,134,218,.28),rgba(105,69,140,.28)); }
+.dashboard-feature .dashboard-cover { flex: 0 0 120px; height: 90px; }
+.dashboard-feature h3 { margin: 0 0 5px; }
+.dashboard-feature p { margin: 0 0 9px; color: #cbd5e1; font-size: 13px; }
+.dashboard-collection { margin: 0 0 14px; }
+.dashboard-collection h4 { margin: 0 0 7px; font-size: 14px; }
+.dashboard-friend { flex: 0 0 210px; padding: 10px; border: 1px solid rgba(255,255,255,.1); border-radius: 10px; background: rgba(0,0,0,.28); color: white; text-align: left; cursor: pointer; }
+.dashboard-friend strong, .dashboard-friend small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dashboard-friend small { margin-top: 5px; color: #cbd5e1; }
+.dashboard-option { display: flex; align-items: flex-start; gap: 10px; padding: 10px; border-radius: 8px; background: rgba(255,255,255,.06); }
+.dashboard-option input { width: auto; margin: 3px 0 0; }
+.dashboard-option strong, .dashboard-option small { display: block; }
+.dashboard-option small { margin-top: 3px; color: #b9c3d9; }
+.profile-local-stats { margin-top: 18px; padding: 14px; border-radius: 10px; background: rgba(255,255,255,.06); }
+.profile-local-stats h3 { margin: 0 0 8px; font-size: 15px; }
+.profile-local-stats p { margin: 6px 0; }
+.activity-history { display: grid; grid-template-columns: repeat(7,minmax(0,1fr)); gap: 7px; margin-top: 10px; }
+.activity-day { min-width: 0; text-align: center; color: #b9c3d9; font-size: 10px; }
+.activity-day .progress { height: 6px; margin: 5px 0 3px; }
+.activity-day small { font-size: 10px; }
+.dashboard-empty { padding: 12px; color: #b9c3d9; font-size: 13px; }
+
 .chip {
     flex: none;
     border: none;
@@ -703,6 +751,11 @@ hr { border: none; border-top: 1px solid rgba(255,255,255,.12); margin: 18px 0; 
     .game-player-overlay #modal { padding: 10px; }
     .player-toolbar { align-items: flex-start; flex-direction: column; gap: 8px; padding-right: 34px; }
     .player-actions { justify-content: flex-start; }
+    .dashboard-head { align-items: flex-start; }
+    .dashboard-head h2 { font-size: 19px; }
+    .dashboard-feature { align-items: flex-start; }
+    .dashboard-feature .dashboard-cover { flex-basis: 85px; height: 75px; }
+    .dashboard-game { flex-basis: 150px; }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -763,9 +816,19 @@ hr { border: none; border-top: 1px solid rgba(255,255,255,.12); margin: 18px 0; 
     <div id="status" role="status" aria-live="polite" aria-atomic="true">Loading game catalog...</div>
 </header>
 
-<section id="recent" hidden>
-    <h3>🕘 Continue playing</h3>
-    <div id="recentRow"></div>
+<section id="dashboard" aria-labelledby="dashboardTitle" hidden>
+    <div class="dashboard-head">
+        <div>
+            <h2 id="dashboardTitle">Your game dashboard</h2>
+            <p>Pick up where you left off or discover something new.</p>
+        </div>
+        <button class="action small ghost" id="dashboardCustomize" type="button">⚙ Customize</button>
+    </div>
+    <section id="recent" class="dashboard-section" hidden>
+        <h3>🕘 Continue playing</h3>
+        <div id="recentRow"></div>
+    </section>
+    <div id="dashboardSections"></div>
 </section>
 
 <div id="games"></div>
@@ -861,6 +924,23 @@ const DEFAULT_REPOSITORY = {
     baseUrl: CDN + "/"
 };
 const CUSTOM_REPOS_KEY = "anderdingus-custom-repositories";
+const DASHBOARD_LAYOUT_KEY = "anderdingus-dashboard-sections";
+const DASHBOARD_RANK_CACHE_KEY = "anderdingus-dashboard-rankings";
+const DASHBOARD_RANK_CACHE_MS = 15 * 60 * 1000;
+const PLAYTIME_PREFIX = "anderdingus-playtime-v1:";
+const MAX_PLAYTIME_SESSION_MS = 2 * 60 * 60 * 1000;
+const DASHBOARD_SECTION_OPTIONS = [
+    { id: "continue", title: "Continue playing", description: "Your recently played games." },
+    { id: "gameOfDay", title: "Game of the Day", description: "A different catalog pick each day." },
+    { id: "favorites", title: "Favorite games", description: "Games you have saved." },
+    { id: "recommended", title: "Recommended for you", description: "Based on your favorites and play history." },
+    { id: "mostPlayed", title: "Most played", description: "Community games with the highest play counts." },
+    { id: "trending", title: "Trending", description: "Recently launched games across the community." },
+    { id: "recentlyAdded", title: "Recently added", description: "Requires date metadata from a game repository." },
+    { id: "collections", title: "Curated collections", description: "Hand-picked game categories." },
+    { id: "friends", title: "Friends activity", description: "Recent games your friends have played." }
+];
+const DEFAULT_DASHBOARD_SECTIONS = DASHBOARD_SECTION_OPTIONS.map(section => section.id);
 
 let allGames = [];
 let filteredGames = [];
@@ -905,6 +985,14 @@ const searchInput = document.getElementById("search");
 const sortSel = document.getElementById("sort");
 const status = document.getElementById("status");
 const loadMoreButton = document.getElementById("loadMore");
+const dashboardElement = document.getElementById("dashboard");
+const dashboardSectionsElement = document.getElementById("dashboardSections");
+const recentSection = document.getElementById("recent");
+const recentRow = document.getElementById("recentRow");
+
+let visibleDashboardSections = readDashboardSections();
+let dashboardRank = readDashboardRankCache();
+let dashboardRankPromise = null;
 
 const icons = {
     Platformer: "🏃", Puzzle: "🧩", Racing: "🏎️", Shooter: "🔫",
@@ -919,6 +1007,26 @@ const len = a => (a || []).length;
 
 const dayStr = (d = new Date()) =>
     `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+
+function readDashboardRankCache() {
+    try {
+        const saved = JSON.parse(localStorage.getItem(DASHBOARD_RANK_CACHE_KEY) || "null");
+        if (saved && Date.now() - saved.at < DASHBOARD_RANK_CACHE_MS && Array.isArray(saved.mostPlayed) && Array.isArray(saved.trending)) {
+            return { ...saved, loaded: true, error: false };
+        }
+    } catch {}
+    return { mostPlayed: [], trending: [], loaded: false, error: false, at: 0 };
+}
+
+function saveDashboardRankCache() {
+    try {
+        localStorage.setItem(DASHBOARD_RANK_CACHE_KEY, JSON.stringify({
+            mostPlayed: dashboardRank.mostPlayed,
+            trending: dashboardRank.trending,
+            at: dashboardRank.at
+        }));
+    } catch {}
+}
 
 const yesterdayStr = () => {
     const d = new Date();
@@ -1104,6 +1212,94 @@ function checkAchievements() {
 /* ====================== Recording plays ====================== */
 const RECENT_KEY = "anderdingus-recent";
 
+function readDashboardSections() {
+    try {
+        const saved = JSON.parse(localStorage.getItem(DASHBOARD_LAYOUT_KEY) || "null");
+        if (!Array.isArray(saved)) return [...DEFAULT_DASHBOARD_SECTIONS];
+        return [...new Set(saved.filter(id => DASHBOARD_SECTION_OPTIONS.some(section => section.id === id)))];
+    } catch {
+        return [...DEFAULT_DASHBOARD_SECTIONS];
+    }
+}
+
+function playtimeStoragePrefix(uid = currentUser?.uid || "guest") {
+    return `${PLAYTIME_PREFIX}${encodeURIComponent(uid)}:`;
+}
+
+function getPlaytimeData(uid = currentUser?.uid || "guest") {
+    const data = { totalMs: 0, games: new Map(), days: new Map() };
+    const prefix = playtimeStoragePrefix(uid);
+
+    try {
+        for (let i = 0; i < localStorage.length; i++) {
+            const key = localStorage.key(i);
+            if (!key?.startsWith(prefix)) continue;
+
+            let session;
+            try { session = JSON.parse(localStorage.getItem(key)); }
+            catch { continue; }
+            if (!session || typeof session !== "object") continue;
+
+            const duration = Math.max(0, Math.min(Number(session.durationMs) || 0, MAX_PLAYTIME_SESSION_MS));
+            if (!duration) continue;
+            data.totalMs += duration;
+
+            const id = String(session.gameKey || "");
+            if (id) {
+                const game = data.games.get(id) || { name: String(session.gameName || "Game"), category: String(session.category || "Other"), durationMs: 0 };
+                game.durationMs += duration;
+                data.games.set(id, game);
+            }
+
+            let remaining = duration;
+            Object.entries(session.dailyMs || {}).forEach(([day, value]) => {
+                if (!remaining || !/^\d{4}-\d{2}-\d{2}$/.test(day)) return;
+                const amount = Math.max(0, Math.min(Number(value) || 0, remaining));
+                if (amount) data.days.set(day, (data.days.get(day) || 0) + amount);
+                remaining -= amount;
+            });
+        }
+    } catch {}
+
+    return data;
+}
+
+function savePlaytimeSession(session, ended = false) {
+    const prefix = playtimeStoragePrefix(session.owner);
+    const record = {
+        ...session,
+        durationMs: Math.max(0, Math.min(Number(session.durationMs) || 0, MAX_PLAYTIME_SESSION_MS)),
+        lastSavedAt: Date.now(),
+        endedAt: ended ? Date.now() : null
+    };
+
+    try {
+        localStorage.setItem(`${prefix}${session.id}`, JSON.stringify(record));
+        const keys = [];
+        for (let i = 0; i < localStorage.length; i++) {
+            const key = localStorage.key(i);
+            if (key?.startsWith(prefix)) keys.push(key);
+        }
+        if (keys.length > 500) {
+            const old = keys.map(key => {
+                try { return { key, at: Number(JSON.parse(localStorage.getItem(key))?.lastSavedAt) || 0 }; }
+                catch { return { key, at: 0 }; }
+            }).sort((a, b) => a.at - b.at);
+            old.slice(0, keys.length - 500).forEach(item => localStorage.removeItem(item.key));
+        }
+        return true;
+    } catch {
+        return false;
+    }
+}
+
+function formatPlaytime(ms) {
+    const minutes = Math.floor(Math.max(0, ms) / 60000);
+    const hours = Math.floor(minutes / 60);
+    const rest = minutes % 60;
+    return hours ? `${hours}h ${rest}m` : `${minutes}m`;
+}
+
 function getRecent() {
     if (currentUser && profile) return profile.recent || [];
     try { return JSON.parse(localStorage.getItem(RECENT_KEY) || "[]"); }
@@ -1178,14 +1374,25 @@ function recordPlay(game, viaRandom) {
         })
         .catch(err => console.warn("Could not record play:", err));
 
-    setDoc(doc(db, "gameStats", sk(game)), { name, plays: increment(1) }, { merge: true })
+    setDoc(doc(db, "gameStats", sk(game)), { name, plays: increment(1), lastPlayedAt: serverTimestamp() }, { merge: true })
         .catch(() => {});
+    const statId = sk(game);
+    const previousRank = dashboardRank.mostPlayed.find(item => item.id === statId) || {};
+    const updatedRank = { ...previousRank, id: statId, name, plays: (Number(previousRank.plays) || 0) + 1 };
+    dashboardRank.mostPlayed = [updatedRank, ...dashboardRank.mostPlayed.filter(item => item.id !== statId)]
+        .sort((a, b) => (Number(b.plays) || 0) - (Number(a.plays) || 0)).slice(0, 24);
+    dashboardRank.trending = [{ ...updatedRank, lastPlayedAt: Date.now() }, ...dashboardRank.trending.filter(item => item.id !== statId)].slice(0, 24);
+    if (dashboardRank.loaded && !dashboardRank.error) {
+        dashboardRank.at = Date.now();
+        saveDashboardRankCache();
+    }
     if (rankCache.all) {
         const id = sk(game);
         const previous = rankCache.all.map.get(id) || {};
         rankCache.all.map.set(id, { ...previous, name, plays: (previous.plays || 0) + 1 });
         rankCache.all.at = Date.now();
     }
+    renderDashboard();
 }
 
 /* ====================== Modal ====================== */
@@ -1547,6 +1754,16 @@ async function openProfile(uid) {
     }
 
     const s = getStats(p);
+    const localPlaytime = own ? getPlaytimeData(uid) : null;
+    const mostPlayedLocally = localPlaytime
+        ? [...localPlaytime.games.values()].sort((a, b) => b.durationMs - a.durationMs)[0]
+        : null;
+    const favoriteCategoryCounts = new Map();
+    (p.favorites || []).forEach(id => {
+        const game = allGames.find(item => gameKey(item) === id || String(item.id) === String(id));
+        if (game) favoriteCategoryCounts.set(game.category, (favoriteCategoryCounts.get(game.category) || 0) + 1);
+    });
+    const favoriteCategory = [...favoriteCategoryCounts].sort((a, b) => b[1] - a[1])[0]?.[0] || "Not set";
     const unlockedIds = new Set(p.achievements || []);
     const unlocked = ACHIEVEMENTS.filter(a => unlockedIds.has(a.id));
     const visibleTotal = ACHIEVEMENTS.filter(a => !a.secret || unlockedIds.has(a.id)).length;
@@ -1598,8 +1815,16 @@ async function openProfile(uid) {
             stat(p.messagesSent || 0, "Messages"),
             stat(`${liveStreak(p)}🔥`, "Streak"),
             stat(p.bestStreak || 0, "Best streak"),
-            stat(`${unlocked.length}/${visibleTotal}`, "Achievements")
+            stat(`${unlocked.length}/${visibleTotal}`, "Achievements"),
+            own ? stat(formatPlaytime(localPlaytime.totalMs), "Est. playtime · this browser") : null
         ),
+        own ? h("section", { class: "profile-local-stats" },
+            h("h3", { textContent: "📊 Your activity · this browser" }),
+            h("p", { textContent: `Favorite category: ${favoriteCategory}` }),
+            h("p", { textContent: `Most played by time: ${mostPlayedLocally?.name || "No tracked sessions yet"}` }),
+            h("h4", { textContent: "Last 7 days" }),
+            dailyActivityMarkup(localPlaytime)
+        ) : null,
         (showcaseGames.length || showcaseAch.length) ? h("div", { class: "showcase" },
             h("h4", { textContent: "📌 Showcase" }),
             h("div", { class: "items" },
@@ -2323,13 +2548,11 @@ function renderDaily() {
 }
 
 function renderRecent() {
-    const section = document.getElementById("recent");
-    const row = document.getElementById("recentRow");
     const recent = getRecent();
 
-    section.hidden = recent.length === 0;
+    recentSection.hidden = recent.length === 0 || !visibleDashboardSections.includes("continue");
 
-    row.replaceChildren(...recent.map(r => {
+    recentRow.replaceChildren(...recent.map(r => {
         const game = allGames.find(g => gameKey(g) === r.k);
         return h("button", {
             class: "chip",
@@ -2340,6 +2563,256 @@ function renderRecent() {
             }
         });
     }));
+    renderDashboard();
+}
+
+function dashboardGameCard(game, detail = game.category || "Browser game") {
+    const cover = h("span", { class: "dashboard-cover", textContent: icons[game.category] || "🎮" });
+    const imageURL = thumbURL(game);
+    if (imageURL) {
+        const image = h("img", { alt: "", loading: "lazy" });
+        image.addEventListener("load", () => cover.replaceChildren(image));
+        image.src = imageURL;
+    }
+
+    return h("button", {
+        class: "dashboard-game",
+        type: "button",
+        "aria-label": `Play ${game.name}`,
+        onclick: () => launchGame(game)
+    }, cover, h("strong", { textContent: game.name }), h("small", { textContent: detail }));
+}
+
+function dashboardGameShelf(title, games, detail = game => game.category || "Browser game") {
+    if (!games.length) return null;
+    return h("section", { class: "dashboard-section" },
+        h("h3", { textContent: title }),
+        h("div", { class: "dashboard-shelf" }, games.map(game => dashboardGameCard(game, detail(game))))
+    );
+}
+
+function rankDashboardShelf(title, records, detail) {
+    const byId = new Map(allGames.map(game => [sk(game), game]));
+    const ranked = records.map(record => ({ game: byId.get(record.id), value: Number(record.plays) || 0 }))
+        .filter(item => item.game);
+    if (ranked.length) {
+        return dashboardGameShelf(title, ranked.map(item => item.game), game => {
+            const item = ranked.find(row => row.game === game);
+            return detail(item?.value || 0);
+        });
+    }
+    const message = dashboardRank.error ? "Community activity is unavailable right now." : "Loading community activity...";
+    return h("section", { class: "dashboard-section" }, h("h3", { textContent: title }), h("p", { class: "dashboard-empty", textContent: message }));
+}
+
+function recommendedGames() {
+    const played = new Set(profile?.playedIds || []);
+    getRecent().forEach(item => played.add(item.k));
+    const categoryScores = new Map();
+    Object.entries(profile?.catPlays || {}).forEach(([category, count]) => {
+        categoryScores.set(category, (categoryScores.get(category) || 0) + (Number(count) || 0));
+    });
+
+    for (const id of favorites) {
+        const game = allGames.find(item => gameKey(item) === id);
+        if (game) categoryScores.set(game.category, (categoryScores.get(game.category) || 0) + 3);
+    }
+    getRecent().forEach(item => {
+        const game = allGames.find(candidate => gameKey(candidate) === item.k);
+        if (game) categoryScores.set(game.category, (categoryScores.get(game.category) || 0) + 2);
+    });
+
+    return allGames.filter(game => !played.has(gameKey(game)) && !favorites.has(gameKey(game)))
+        .sort((a, b) => (categoryScores.get(b.category) || 0) - (categoryScores.get(a.category) || 0) || a.name.localeCompare(b.name))
+        .slice(0, 10);
+}
+
+function gameOfTheDay() {
+    if (!allGames.length) return null;
+    let hash = 2166136261;
+    for (const char of dayStr()) hash = Math.imul(hash ^ char.charCodeAt(0), 16777619);
+    return allGames[(hash >>> 0) % allGames.length];
+}
+
+function dailyActivityMarkup(data) {
+    const days = [];
+    for (let offset = 6; offset >= 0; offset--) {
+        const date = new Date();
+        date.setDate(date.getDate() - offset);
+        const key = dayStr(date);
+        days.push({ key, label: date.toLocaleDateString([], { weekday: "short" }), ms: data.days.get(key) || 0 });
+    }
+    const max = Math.max(60000, ...days.map(day => day.ms));
+    return h("div", { class: "activity-history" }, days.map(day => {
+        const bar = h("div", { class: "progress", role: "progressbar", "aria-label": `${day.key} playtime`, "aria-valuemin": "0", "aria-valuemax": String(max), "aria-valuenow": String(day.ms) },
+            h("div", { style: `width:${Math.min(100, day.ms / max * 100)}%` }));
+        return h("div", { class: "activity-day", title: `${day.key}: ${formatPlaytime(day.ms)}` },
+            h("span", { textContent: day.label }), bar, h("small", { textContent: day.ms ? formatPlaytime(day.ms) : "—" }));
+    }));
+}
+
+function renderDashboard() {
+    const show = allGames.length > 0 && currentCategory === "All" && !searchInput.value.trim();
+    dashboardElement.hidden = !show;
+    if (!show) return;
+
+    const visible = new Set(visibleDashboardSections);
+    recentSection.hidden = !visible.has("continue") || getRecent().length === 0;
+    const sections = [];
+
+    if (visible.has("gameOfDay")) {
+        const game = gameOfTheDay();
+        if (game) {
+            const cover = h("span", { class: "dashboard-cover", textContent: icons[game.category] || "🎮" });
+            const imageURL = thumbURL(game);
+            if (imageURL) {
+                const image = h("img", { alt: "", loading: "lazy" });
+                image.addEventListener("load", () => cover.replaceChildren(image));
+                image.src = imageURL;
+            }
+            sections.push(h("section", { class: "dashboard-section" },
+                h("div", { class: "dashboard-feature" }, cover,
+                    h("div", {}, h("h3", { textContent: "✨ Game of the Day" }),
+                        h("p", { textContent: `${game.name} · ${game.category || "Other"}` }),
+                        btn("▶ Play today’s pick", () => launchGame(game), "action small")))
+            ));
+        }
+    }
+
+    if (visible.has("favorites")) {
+        const saved = allGames.filter(game => favorites.has(gameKey(game))).slice(0, 10);
+        sections.push(dashboardGameShelf("⭐ Favorite games", saved) ||
+            h("section", { class: "dashboard-section" }, h("h3", { textContent: "⭐ Favorite games" }),
+                h("p", { class: "dashboard-empty", textContent: "Favorite games to build your personal shelf." })));
+    }
+
+    if (visible.has("recommended")) {
+        sections.push(dashboardGameShelf("🧭 Recommended for you", recommendedGames()) ||
+            h("section", { class: "dashboard-section" }, h("h3", { textContent: "🧭 Recommended for you" }),
+                h("p", { class: "dashboard-empty", textContent: "You’ve tried every available game in this catalog." })));
+    }
+
+    if (visible.has("mostPlayed")) sections.push(rankDashboardShelf("🔥 Most played", dashboardRank.mostPlayed, value => `${value.toLocaleString()} plays`));
+    if (visible.has("trending")) sections.push(rankDashboardShelf("📈 Trending · recent activity", dashboardRank.trending, () => "Recently active"));
+
+    if (visible.has("recentlyAdded")) {
+        const recent = allGames.map(game => ({ game, date: Date.parse(game.addedAt || game.createdAt || game.publishedAt || game.releaseDate || game.dateAdded || "") }))
+            .filter(item => Number.isFinite(item.date))
+            .sort((a, b) => b.date - a.date)
+            .slice(0, 10);
+        sections.push(recent.length
+            ? dashboardGameShelf("🆕 Recently added", recent.map(item => item.game), game => {
+                const item = recent.find(row => row.game === game);
+                return Number.isFinite(item?.date) ? new Date(item.date).toLocaleDateString() : "Recently added";
+            })
+            : h("section", { class: "dashboard-section" }, h("h3", { textContent: "🆕 Recently added" }),
+                h("p", { class: "dashboard-empty", textContent: "The loaded repositories do not include game-added dates yet." })));
+    }
+
+    if (visible.has("collections")) {
+        const collections = [
+            { title: "🧩 Puzzle breaks", categories: ["Puzzle"] },
+            { title: "🕹️ Arcade adventures", categories: ["Platformer", "Fighting", "Shooter"] },
+            { title: "🏁 Speed & strategy", categories: ["Racing", "Sports", "Strategy"] }
+        ];
+        const groups = collections.map(collection => ({
+            ...collection,
+            games: allGames.filter(game => collection.categories.includes(game.category)).slice(0, 6)
+        })).filter(collection => collection.games.length);
+        sections.push(h("section", { class: "dashboard-section" },
+            h("h3", { textContent: "🎯 Curated collections" }),
+            groups.length ? groups.map(group => h("div", { class: "dashboard-collection" },
+                h("h4", { textContent: group.title }),
+                h("div", { class: "dashboard-shelf" }, group.games.map(game => dashboardGameCard(game))))
+            ) : h("p", { class: "dashboard-empty", textContent: "Collections will appear as matching categories load." })));
+    }
+
+    if (visible.has("friends")) {
+        const activity = friends.slice(0, 8).map(friend => ({ friend, profile: profCache.get(friend.uid)?.data }))
+            .filter(item => item.profile?.lastPlayed);
+        const friendsSection = h("section", { class: "dashboard-section" },
+            h("h3", { textContent: "👥 Friends activity" }),
+            activity.length
+                ? h("div", { class: "dashboard-shelf" }, activity.map(({ friend, profile: friendProfile }) => {
+                    const presence = presenceText(friendProfile);
+                    return h("button", { class: "dashboard-friend", type: "button", onclick: () => openProfile(friend.uid) },
+                        h("strong", { textContent: `${friendProfile.avatar || "😀"} ${friendProfile.username}` }),
+                        h("small", { textContent: `${presence.online ? "🟢" : "⚪"} ${presence.text}` }),
+                        h("small", { textContent: `Last played: ${friendProfile.lastPlayed}` }));
+                }))
+                : h("p", { class: "dashboard-empty", textContent: currentUser && friends.length
+                    ? "No recent friend activity is available yet."
+                    : "Add friends to see their recent game activity here." })
+        );
+        sections.push(friendsSection);
+    }
+
+    dashboardSectionsElement.replaceChildren(...sections.filter(Boolean));
+    if (!visible.size || (!sections.length && recentSection.hidden)) {
+        dashboardSectionsElement.append(h("p", { class: "dashboard-empty", textContent: visible.size
+            ? "Nothing to show yet. Play or favorite a game, or update your dashboard sections."
+            : "All dashboard sections are hidden. Use Customize to show a section." }));
+    }
+}
+
+function openDashboardSettings() {
+    const form = h("form", { class: "form", onsubmit(event) {
+        event.preventDefault();
+        visibleDashboardSections = [...form.querySelectorAll("input:checked")].map(input => input.value);
+        try {
+            localStorage.setItem(DASHBOARD_LAYOUT_KEY, JSON.stringify(visibleDashboardSections));
+        } catch {
+            toast("Could not save dashboard preferences in this browser.");
+        }
+        renderRecent();
+        closeModal();
+    }});
+
+    form.append(...DASHBOARD_SECTION_OPTIONS.map(section => h("label", { class: "dashboard-option" },
+        h("input", { type: "checkbox", value: section.id, checked: visibleDashboardSections.includes(section.id) }),
+        h("span", {}, h("strong", { textContent: section.title }), h("small", { textContent: section.description }))
+    )), h("button", { class: "action", type: "submit", textContent: "Save dashboard" }));
+
+    openModal(h("h2", { textContent: "Customize dashboard" }),
+        h("p", { class: "muted", textContent: "Choose which shelves appear on your home page. Preferences are saved in this browser." }), form);
+}
+
+document.getElementById("dashboardCustomize").addEventListener("click", openDashboardSettings);
+
+async function loadDashboardRank() {
+    if (dashboardRank.loaded && Date.now() - dashboardRank.at < DASHBOARD_RANK_CACHE_MS) return;
+    if (dashboardRankPromise) return dashboardRankPromise;
+
+    dashboardRankPromise = (async () => {
+        const catalog = allGames;
+        try {
+            const [popular, recent] = await Promise.all([
+                getDocs(query(collection(db, "gameStats"), orderBy("plays", "desc"), limit(24))),
+                getDocs(query(collection(db, "gameStats"), orderBy("lastPlayedAt", "desc"), limit(24)))
+            ]);
+            if (catalog !== allGames) return;
+            dashboardRank = {
+                mostPlayed: popular.docs.map(item => ({ id: item.id, ...item.data() })),
+                trending: recent.docs.map(item => ({ id: item.id, ...item.data() })),
+                loaded: true,
+                error: false,
+                at: Date.now()
+            };
+            saveDashboardRankCache();
+        } catch (error) {
+            dashboardRank = { ...dashboardRank, loaded: true, error: true, at: Date.now() - DASHBOARD_RANK_CACHE_MS };
+            console.warn("Could not load dashboard community activity:", error);
+        } finally {
+            dashboardRankPromise = null;
+            renderDashboard();
+        }
+    })();
+    return dashboardRankPromise;
+}
+
+function loadDashboardFriends() {
+    if (!currentUser || !friends.length) return;
+    loadProfiles(friends.slice(0, 8).map(friend => friend.uid)).then(renderDashboard);
 }
 
 /* ====================== Top bar buttons ====================== */
@@ -2466,6 +2939,7 @@ onAuthStateChanged(auth, user => {
         unsubs.push(onSnapshot(collection(db, "users", user.uid, "friends"), snap => {
             friends = snap.docs.map(d => ({ uid: d.id, ...d.data() }));
             checkAchievements();
+            loadDashboardFriends();
             if (modalRefresh) modalRefresh();
         }, () => {}));
 
@@ -2656,6 +3130,7 @@ async function reloadCatalogs(prefetched = new Map()) {
     buildCategories();
     filterGames();
     renderRecent();
+    loadDashboardRank();
 
     const loadedRepos = results.filter(result => result.games);
     const failedRepos = results.filter(result => result.error);
@@ -3009,6 +3484,7 @@ function filterGames() {
 
     loadMoreButton.hidden =
         displayedGames >= filteredGames.length;
+    renderDashboard();
 }
 
 /* ---------- Thumbnails ---------- */
@@ -3346,22 +3822,64 @@ function openGamePlayer(game, viaRandom = false) {
     overlay.classList.add("game-player-overlay");
     modalBody.parentElement.classList.add("game-player-modal");
 
+    const playSession = {
+        id: `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`,
+        owner: currentUser?.uid || "guest",
+        gameKey: gameKey(game),
+        gameName: String(game.name || "Game").slice(0, 80),
+        category: String(game.category || "Other").slice(0, 40),
+        startedAt: Date.now(),
+        durationMs: 0,
+        dailyMs: {}
+    };
     let elapsed = 0;
     let activeSince = document.visibilityState === "visible" ? Date.now() : null;
+    let lastCheckpoint = Date.now();
+    let finished = false;
+    const persistPlaytime = ended => {
+        playSession.durationMs = elapsed;
+        return savePlaytimeSession(playSession, ended);
+    };
+    const accrueActiveTime = () => {
+        if (activeSince === null) return;
+        const now = Date.now();
+        const delta = Math.min(10000, Math.max(0, now - activeSince));
+        activeSince = now;
+        const added = Math.min(delta, Math.max(0, MAX_PLAYTIME_SESSION_MS - elapsed));
+        if (added) {
+            elapsed += added;
+            const today = dayStr(new Date(now));
+            playSession.dailyMs[today] = (playSession.dailyMs[today] || 0) + added;
+        }
+    };
     const updateTimer = () => {
-        const seconds = Math.floor((elapsed + (activeSince === null ? 0 : Date.now() - activeSince)) / 1000);
+        accrueActiveTime();
+        const seconds = Math.floor(elapsed / 1000);
         const minutes = Math.floor(seconds / 60);
         const hours = Math.floor(minutes / 60);
         timer.textContent = `Session ${hours ? `${String(hours).padStart(2, "0")}:` : ""}${String(minutes % 60).padStart(2, "0")}:${String(seconds % 60).padStart(2, "0")}`;
+        if (Date.now() - lastCheckpoint >= 10000) {
+            persistPlaytime(false);
+            lastCheckpoint = Date.now();
+        }
     };
     const onVisibilityChange = () => {
-        if (document.visibilityState === "hidden" && activeSince !== null) {
-            elapsed += Date.now() - activeSince;
+        if (document.visibilityState === "hidden") {
+            updateTimer();
             activeSince = null;
-        } else if (document.visibilityState === "visible" && activeSince === null) {
+            persistPlaytime(false);
+            lastCheckpoint = Date.now();
+        } else if (activeSince === null && elapsed < MAX_PLAYTIME_SESSION_MS) {
             activeSince = Date.now();
         }
         updateTimer();
+    };
+    const finishPlaytime = () => {
+        if (finished) return;
+        updateTimer();
+        activeSince = null;
+        finished = true;
+        persistPlaytime(true);
     };
     const onFullscreenChange = () => {
         fullscreen.textContent = document.fullscreenElement ? "⛶ Exit Fullscreen" : "⛶ Fullscreen";
@@ -3375,10 +3893,14 @@ function openGamePlayer(game, viaRandom = false) {
     document.addEventListener("visibilitychange", onVisibilityChange);
     document.addEventListener("fullscreenchange", onFullscreenChange);
     const timerInterval = setInterval(updateTimer, 1000);
+    window.addEventListener("pagehide", finishPlaytime, { once: true });
+    persistPlaytime(false);
     modalCleanup = () => {
         clearInterval(timerInterval);
         document.removeEventListener("visibilitychange", onVisibilityChange);
         document.removeEventListener("fullscreenchange", onFullscreenChange);
+        window.removeEventListener("pagehide", finishPlaytime);
+        finishPlaytime();
         if (document.fullscreenElement && content.contains(document.fullscreenElement)) document.exitFullscreen().catch(() => {});
         overlay.classList.remove("game-player-overlay");
         modalBody.parentElement.classList.remove("game-player-modal");
