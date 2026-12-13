@@ -20,6 +20,60 @@ service cloud.firestore {
       return /databases/$(database)/documents/groups/$(groupId)/members/$(uid);
     }
 
+    function userPath(uid) {
+      return /databases/$(database)/documents/users/$(uid);
+    }
+
+    function validCosmeticId(itemId) {
+      return itemId in [
+        'bg_nebula', 'bg_pixel', 'bg_sunset', 'frame_ember',
+        'frame_ice', 'frame_prism', 'title_arcade_star', 'title_pixel_pioneer'
+      ];
+    }
+
+    function cosmeticPrice(itemId) {
+      return itemId == 'bg_nebula' ? 120
+        : itemId == 'bg_pixel' ? 85
+        : itemId == 'bg_sunset' ? 180
+        : itemId == 'frame_ember' ? 90
+        : itemId == 'frame_ice' ? 125
+        : itemId == 'frame_prism' ? 190
+        : itemId == 'title_arcade_star' ? 140
+        : itemId == 'title_pixel_pioneer' ? 200
+        : 0;
+    }
+
+    function ownsCosmetic(uid, itemId) {
+      return itemId == '' || (
+        itemId is string
+        && validCosmeticId(itemId)
+        && exists(/databases/$(database)/documents/users/$(uid)/inventory/$(itemId))
+      );
+    }
+
+    function validCosmeticEquips(uid, data) {
+      let equipped = data.get('equippedCosmetics', {});
+      return equipped is map
+        && (
+          equipped.get('background', '') == ''
+          || equipped.get('background', '') in ['bg_nebula', 'bg_pixel', 'bg_sunset']
+            && ownsCosmetic(uid, equipped.get('background', ''))
+        )
+        && (
+          equipped.get('frame', '') == ''
+          || equipped.get('frame', '') in ['frame_ember', 'frame_ice', 'frame_prism']
+            && ownsCosmetic(uid, equipped.get('frame', ''))
+        );
+    }
+
+    function validProfileTitle(uid, title) {
+      return title is string && (
+        title in ['Casual Gamer', 'Explorer', 'Completionist', 'Arcade Veteran', 'Legendary Player']
+        || title == 'Arcade Star' && ownsCosmetic(uid, 'title_arcade_star')
+        || title == 'Pixel Pioneer' && ownsCosmetic(uid, 'title_pixel_pioneer')
+      );
+    }
+
     function isGroupMember(groupId, uid) {
       return signedIn() && exists(memberPath(groupId, uid));
     }
@@ -59,7 +113,9 @@ service cloud.firestore {
         && request.resource.data.username.size() >= 3
         && request.resource.data.username.size() <= 20
         && request.resource.data.bio is string
-        && request.resource.data.bio.size() <= 160;
+        && request.resource.data.bio.size() <= 160
+        && request.resource.data.get('coins', 0) == 0
+        && request.resource.data.get('cosmeticsOwned', []) == [];
 
       // Username cannot be changed after account creation. Other progression fields remain
       // client-writable in this Spark-only architecture and are not cheat-proof.
@@ -72,9 +128,37 @@ service cloud.firestore {
         && request.resource.data.avatar.size() <= 8
         && request.resource.data.get('pinnedGames', []).size() <= 3
         && request.resource.data.get('pinnedAch', []).size() <= 3
-        && request.resource.data.get('recent', []).size() <= 10;
+        && request.resource.data.get('recent', []).size() <= 10
+        && request.resource.data.get('coins', 0) is number
+        && request.resource.data.get('coins', 0) >= 0
+        && request.resource.data.get('coins', 0) <= 100000000
+        && request.resource.data.get('cosmeticsOwned', []) is list
+        && request.resource.data.get('cosmeticsOwned', []).size() <= 8
+        && validCosmeticEquips(uid, request.resource.data)
+        && validProfileTitle(uid, request.resource.data.get('profileTitle', 'Casual Gamer'));
 
       allow delete: if false;
+
+      // Inventory ownership is immutable from the client after purchase. The create
+      // check requires an atomic profile balance debit; owner-editable coin rewards
+      // remain untrusted without a server-side authority.
+      match /inventory/{itemId} {
+        allow read: if signedIn() && request.auth.uid == uid;
+
+        allow create: if signedIn()
+          && request.auth.uid == uid
+          && validCosmeticId(itemId)
+          && request.resource.data.keys().hasOnly(['itemId', 'purchasedAt'])
+          && request.resource.data.keys().hasAll(['itemId', 'purchasedAt'])
+          && request.resource.data.itemId == itemId
+          && request.resource.data.purchasedAt == request.time
+          && exists(userPath(uid))
+          && getAfter(userPath(uid)).data.get('coins', 0)
+             == get(userPath(uid)).data.get('coins', 0) - cosmeticPrice(itemId)
+          && itemId in getAfter(userPath(uid)).data.get('cosmeticsOwned', []);
+
+        allow update, delete: if false;
+      }
 
       match /friends/{fid} {
         allow read: if signedIn() && request.auth.uid == uid;

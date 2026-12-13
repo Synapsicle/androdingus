@@ -606,6 +606,30 @@ hr { border: none; border-top: 1px solid rgba(255,255,255,.12); margin: 18px 0; 
 .ach .icon { font-size: 30px; }
 .ach .info { flex: 1; min-width: 0; }
 .ach .info small { color: #b9c3d9; }
+.mission-card { padding: 12px; margin: 9px 0; border: 1px solid rgba(255,255,255,.1); border-radius: 11px; background: rgba(0,0,0,.2); }
+.mission-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
+.mission-head .grow { flex: 1; min-width: 0; }
+.mission-card p { margin: 5px 0 9px; color: #cbd5e1; }
+.mission-card .progress { margin: 8px 0 4px; }
+.mission-meta { display: flex; justify-content: space-between; gap: 8px; color: #b9c3d9; font-size: 12px; }
+.shop-grid { display: grid; grid-template-columns: repeat(auto-fit,minmax(210px,1fr)); gap: 10px; margin: 12px 0; }
+.shop-item { padding: 13px; border: 1px solid rgba(255,255,255,.12); border-radius: 12px; background: rgba(0,0,0,.22); }
+.shop-item h3 { margin: 5px 0; font-size: 16px; }
+.shop-item p { min-height: 38px; margin: 5px 0; color: #cbd5e1; }
+.shop-icon { font-size: 28px; }
+.rarity { display: inline-block; padding: 2px 7px; border-radius: 999px; background: rgba(255,255,255,.1); font-size: 11px; text-transform: uppercase; letter-spacing: .04em; }
+.rarity.uncommon { color: #86efac; }
+.rarity.rare { color: #93c5fd; }
+.rarity.epic { color: #d8b4fe; }
+.shop-preview { margin: 12px 0; }
+.shop-preview .profile-card { margin-top: 8px; }
+.profile-card.store-bg-nebula, .store-bg-nebula { background-image: radial-gradient(ellipse at 85% 15%,rgba(139,92,246,.4),transparent 40%),linear-gradient(135deg,#17152d,#202850 55%,#24183a); }
+.profile-card.store-bg-pixel, .store-bg-pixel { background-image: linear-gradient(135deg,#112c2a,#174138 50%,#263622); }
+.profile-card.store-bg-sunset, .store-bg-sunset { background-image: radial-gradient(ellipse at 80% 10%,rgba(251,146,60,.42),transparent 42%),linear-gradient(135deg,#321b36,#53273d 55%,#26304a); }
+.avatar.store-frame-ember { box-shadow: 0 0 0 3px #fb923c,0 0 18px rgba(251,146,60,.55); }
+.avatar.store-frame-ice { box-shadow: 0 0 0 3px #67e8f9,0 0 18px rgba(103,232,249,.5); }
+.avatar.store-frame-prism { box-shadow: 0 0 0 3px #c084fc,0 0 18px rgba(192,132,252,.55); }
+.shop-balance { display: inline-flex; align-items: center; gap: 6px; padding: 7px 11px; border-radius: 999px; background: rgba(251,191,36,.12); color: #fde68a; font-weight: 700; }
 
 /* ---------- Lists (friends, leaderboard, reports) ---------- */
 .item {
@@ -825,6 +849,8 @@ hr { border: none; border-top: 1px solid rgba(255,255,255,.12); margin: 18px 0; 
 
 <div id="userbar">
     <button class="action small ghost" id="achBtn">🏆 Achievements</button>
+    <button class="action small ghost" id="missionsBtn">🎯 Missions</button>
+    <button class="action small ghost" id="shopBtn">🛍️ Cosmetic Shop</button>
     <button class="action small ghost" id="boardBtn">📊 Leaderboards</button>
     <button class="action small ghost" id="friendsBtn">👥 Friends<span class="badge" id="friendBadge" hidden></span></button>
     <button class="action small ghost" id="groupsBtn">🏘️ Groups</button>
@@ -1149,10 +1175,66 @@ const PROFILE_THEMES = [
 ];
 const PROFILE_TITLES = ["Casual Gamer", "Explorer", "Completionist", "Arcade Veteran", "Legendary Player"];
 
+const COSMETIC_CATALOG = [
+    { id: "bg_nebula", name: "Nebula Drift", type: "background", value: "nebula", icon: "🌌", description: "A cosmic profile backdrop.", rarity: "rare", price: 120 },
+    { id: "bg_pixel", name: "Pixel Grove", type: "background", value: "pixel", icon: "🌿", description: "A retro green profile backdrop.", rarity: "uncommon", price: 85 },
+    { id: "bg_sunset", name: "Arcade Sunset", type: "background", value: "sunset", icon: "🌇", description: "Warm sunset colors for your profile.", rarity: "epic", price: 180 },
+    { id: "frame_ember", name: "Ember Frame", type: "frame", value: "ember", icon: "🔥", description: "A glowing frame for your emoji avatar.", rarity: "uncommon", price: 90 },
+    { id: "frame_ice", name: "Frost Frame", type: "frame", value: "ice", icon: "❄️", description: "A cool cyan avatar frame.", rarity: "rare", price: 125 },
+    { id: "frame_prism", name: "Prism Frame", type: "frame", value: "prism", icon: "💠", description: "A luminous violet avatar frame.", rarity: "epic", price: 190 },
+    { id: "title_arcade_star", name: "Arcade Star", type: "title", value: "Arcade Star", icon: "🌟", description: "A collectible profile title.", rarity: "rare", price: 140 },
+    { id: "title_pixel_pioneer", name: "Pixel Pioneer", type: "title", value: "Pixel Pioneer", icon: "🕹️", description: "A collectible retro-gaming title.", rarity: "epic", price: 200 }
+];
+
+const DAILY_MISSIONS = [
+    { id: "daily_play_3", icon: "🎮", name: "Variety pack", description: "Play 3 different games today.", goal: 3, reward: 20 },
+    { id: "daily_categories_2", icon: "🌈", name: "Mix it up", description: "Play in 2 categories today.", goal: 2, reward: 20 },
+    { id: "daily_favorite_1", icon: "⭐", name: "Save a favorite", description: "Favorite a game today.", goal: 1, reward: 15 }
+];
+
+const WEEKLY_MISSIONS = [
+    { id: "weekly_play_10", icon: "🗓️", name: "Weekly queue", description: "Launch 10 games this week.", goal: 10, reward: 70 },
+    { id: "weekly_categories_4", icon: "🧭", name: "Category explorer", description: "Play in 4 categories this week.", goal: 4, reward: 60 },
+    { id: "weekly_favorite_3", icon: "💎", name: "Growing collection", description: "Favorite 3 games this week.", goal: 3, reward: 55 }
+];
+
+function weekStr(date = new Date()) {
+    const monday = new Date(date.getFullYear(), date.getMonth(), date.getDate());
+    monday.setDate(monday.getDate() - ((monday.getDay() + 6) % 7));
+    return dayStr(monday);
+}
+
+function cosmeticById(id) {
+    return COSMETIC_CATALOG.find(item => item.id === id) || null;
+}
+
+function equippedCosmetic(p, type) {
+    return cosmeticById(p?.equippedCosmetics?.[type]);
+}
+
+function missionProgress(kind, mission, p, period) {
+    const sameDay = p.dailyDay === period;
+    const sameFavoriteDay = p.dailyFavoriteDay === period;
+    const sameWeek = p.missionWeek === period;
+    const sameFavoriteWeek = p.weeklyFavoriteWeek === period;
+    switch (mission.id) {
+        case "daily_play_3": return p.missionGameDay === period ? len(p.dailyMissionGames) : 0;
+        case "daily_categories_2": return sameDay ? len(p.dailyCats) : 0;
+        case "daily_favorite_1": return sameFavoriteDay ? len(p.dailyFavoriteIds) : 0;
+        case "weekly_play_10": return sameWeek ? Number(p.weeklyPlays) || 0 : 0;
+        case "weekly_categories_4": return sameWeek ? len(p.weeklyCats) : 0;
+        case "weekly_favorite_3": return sameFavoriteWeek ? len(p.weeklyFavoriteIds) : 0;
+        default: return 0;
+    }
+}
+
 const frameClass = id => (FRAMES.some(f => f.id === id) && id !== "none") ? `frame-${id}` : "";
 
 function avatarEl(p, small = false) {
-    return h("div", { class: `avatar ${small ? "sm " : ""}${frameClass(p.frame)}`, textContent: p.avatar || "😀" });
+    const shopFrame = equippedCosmetic(p, "frame");
+    const classes = ["avatar", small ? "sm" : "", frameClass(p.frame), shopFrame ? `store-frame-${shopFrame.value}` : ""]
+        .filter(Boolean).join(" ");
+    return h("div", { class: classes, textContent: p.avatar || "😀" });
 }
 
 /* ====================== Stats / achievements ====================== */
@@ -1252,18 +1334,32 @@ function checkAchievements() {
 
     fresh.forEach(a => pendingAch.add(a.id));
 
-    updateDoc(ref, {
-        achievements: arrayUnion(...fresh.map(a => a.id)),
-        achCount: have.size + fresh.length
-    }).then(() => {
-        fresh.forEach(a => {
+    runTransaction(db, async transaction => {
+        const latestSnap = await transaction.get(ref);
+        if (!latestSnap.exists()) return [];
+        const latest = latestSnap.data();
+        const latestHave = new Set(latest.achievements || []);
+        const unlocked = fresh.filter(a => a.val(latest, ctx) >= a.goal && !latestHave.has(a.id));
+        if (!unlocked.length) return [];
+        transaction.update(ref, {
+            achievements: arrayUnion(...unlocked.map(a => a.id)),
+            achCount: latestHave.size + unlocked.length,
+            coins: (Number(latest.coins) || 0) + unlocked.length * 25
+        });
+        return unlocked;
+    }).then(unlocked => {
+        fresh.forEach(a => pendingAch.delete(a.id));
+        unlocked.forEach(a => {
             toast(`🏆 Achievement unlocked: ${a.icon} ${a.name}`);
             addUserNotification(currentUser.uid, {
                 type: "achievement", actorUid: currentUser.uid, actorName: profile.username,
                 body: `unlocked ${a.icon} ${a.name}`
             }).catch(() => {});
         });
-        track("achievement_unlocked", { ids: fresh.map(a => a.id).join(",") });
+        if (unlocked.length) {
+            toast(`🪙 +${unlocked.length * 25} coins from achievements`);
+            track("achievement_unlocked", { ids: unlocked.map(a => a.id).join(",") });
+        }
     }).catch(err => {
         console.warn("Achievement save failed:", err);
         fresh.forEach(a => pendingAch.delete(a.id));
@@ -1385,6 +1481,7 @@ function recordPlay(game, viaRandom) {
     const upd = {};
 
     upd.gamesPlayed = increment(1);
+    upd.coins = increment(1);
     upd.playedIds = arrayUnion(key);
     upd.playedCats = arrayUnion(cat);
     upd.lastPlayed = name;
@@ -1417,6 +1514,19 @@ function recordPlay(game, viaRandom) {
     upd.dailyCats = next.dailyCats;
     upd.dailyRandom = next.dailyRandom;
 
+    const week = weekStr();
+    const sameWeek = profile.missionWeek === week;
+    upd.missionWeek = week;
+    upd.weeklyPlays = sameWeek ? increment(1) : 1;
+    upd.weeklyCats = sameWeek ? arrayUnion(cat) : [cat];
+
+    const missionDay = dayStr();
+    const sameMissionDay = profile.missionGameDay === missionDay;
+    upd.missionGameDay = missionDay;
+    upd.dailyMissionGames = sameMissionDay
+        ? arrayUnion(gameKey(game))
+        : [gameKey(game)];
+
     const challenge = todaysChallenge();
     const completedNow = !dv.done && challenge.progress(next) >= challenge.goal;
     upd.dailyDone = dv.done || completedNow;
@@ -1424,6 +1534,7 @@ function recordPlay(game, viaRandom) {
     if (completedNow) {
         upd.dailyWins = increment(1);
         upd.bonusXp = increment(30);
+        upd.coins = increment(11);
     }
 
     const args = Object.entries(upd).flat();
@@ -1431,7 +1542,7 @@ function recordPlay(game, viaRandom) {
 
     updateDoc(doc(db, "users", currentUser.uid), ...args)
         .then(() => {
-            if (completedNow) toast("📅 Daily challenge complete! +30 XP");
+            if (completedNow) toast("📅 Daily challenge complete! +30 XP and 10 bonus coins");
         })
         .catch(err => console.warn("Could not record play:", err));
 
@@ -1657,6 +1768,9 @@ function defaultProfile(name) {
         profileTitle: "Casual Gamer",
         profileVisibility: "public",
         favorites: [],
+        coins: 0,
+        cosmeticsOwned: [],
+        equippedCosmetics: {},
         muted: [],
         blocked: [],
         recent: [],
@@ -1682,6 +1796,21 @@ function defaultProfile(name) {
         dailyRandom: 0,
         dailyDone: false,
         dailyWins: 0,
+        dailyFavoriteDay: "",
+        dailyFavorites: 0,
+        dailyFavoriteIds: [],
+        missionGameDay: "",
+        dailyMissionGames: [],
+        missionWeek: "",
+        weeklyPlays: 0,
+        weeklyCats: [],
+        weeklyFavoriteWeek: "",
+        weeklyFavorites: 0,
+        weeklyFavoriteIds: [],
+        dailyMissionPeriod: "",
+        dailyMissionClaims: [],
+        weeklyMissionPeriod: "",
+        weeklyMissionClaims: [],
         bonusXp: 0,
         lastPlayed: "",
         lastSeen: serverTimestamp(),
@@ -1803,11 +1932,15 @@ function stopHeartbeat() {
 function unlockedProfileTitles(p) {
     const level = getStats(p).level;
     const achievements = len(p.achievements);
-    return PROFILE_TITLES.filter(title => title === "Casual Gamer"
+    const earned = PROFILE_TITLES.filter(title => title === "Casual Gamer"
         || title === "Explorer" && len(p.playedIds) >= 10
         || title === "Completionist" && achievements >= 10
         || title === "Arcade Veteran" && level >= 10
         || title === "Legendary Player" && level >= 25);
+    const ownedShopTitles = COSMETIC_CATALOG
+        .filter(item => item.type === "title" && (p.cosmeticsOwned || []).includes(item.id))
+        .map(item => item.value);
+    return [...new Set([...earned, ...ownedShopTitles])];
 }
 
 async function openProfile(uid) {
@@ -1897,9 +2030,10 @@ async function openProfile(uid) {
     }
 
     const theme = PROFILE_THEMES.some(item => item.id === p.profileTheme) ? p.profileTheme : "aurora";
+    const background = equippedCosmetic(p, "background");
     const unlockedTitles = unlockedProfileTitles(p);
     const title = unlockedTitles.includes(p.profileTitle) ? p.profileTitle : "";
-    const view = h("div", { class: `profile-card theme-${theme}`, style: `--accent:${p.color || "#5986da"}` },
+    const view = h("div", { class: `profile-card theme-${theme}${background ? ` store-bg-${background.value}` : ""}`, style: `--accent:${p.color || "#5986da"}` },
         h("div", { class: "profile-head" },
             avatarEl(p),
             h("div", { style: "flex:1;min-width:0" },
@@ -1921,6 +2055,7 @@ async function openProfile(uid) {
             stat(`${liveStreak(p)}🔥`, "Streak"),
             stat(p.bestStreak || 0, "Best streak"),
             stat(`${unlocked.length}/${visibleTotal}`, "Achievements"),
+            own ? stat(`🪙 ${Number(p.coins) || 0}`, "Coins") : null,
             own ? stat(formatPlaytime(localPlaytime.totalMs), "Est. playtime · this browser") : null
         ),
         own ? h("section", { class: "profile-local-stats" },
@@ -2222,6 +2357,224 @@ function openAchievements() {
     };
 
     render();
+    modalRefresh = render;
+}
+
+/* ====================== Missions ====================== */
+async function claimMission(kind, missionId) {
+    if (!currentUser || !profile) {
+        openAuth("login");
+        return;
+    }
+    const missions = kind === "daily" ? DAILY_MISSIONS : WEEKLY_MISSIONS;
+    const mission = missions.find(item => item.id === missionId);
+    if (!mission) return;
+
+    const period = kind === "daily" ? dayStr() : weekStr();
+    const periodField = `${kind}MissionPeriod`;
+    const claimsField = `${kind}MissionClaims`;
+    const uid = currentUser.uid;
+    const ref = doc(db, "users", uid);
+    try {
+        await runTransaction(db, async transaction => {
+            const snap = await transaction.get(ref);
+            if (!snap.exists()) throw new Error("Your player profile is unavailable.");
+            const player = snap.data();
+            const claims = player[periodField] === period ? player[claimsField] || [] : [];
+            if (claims.includes(mission.id)) throw new Error("This mission reward has already been claimed.");
+            if (missionProgress(kind, mission, player, period) < mission.goal) {
+                throw new Error("Complete the mission before claiming its reward.");
+            }
+            transaction.update(ref, {
+                [periodField]: period,
+                [claimsField]: [...claims, mission.id],
+                coins: (Number(player.coins) || 0) + mission.reward,
+                bonusXp: (Number(player.bonusXp) || 0) + (kind === "daily" ? 10 : 25)
+            });
+        });
+        toast(`🎁 Mission complete: +${mission.reward} coins and ${kind === "daily" ? 10 : 25} XP`);
+        if (modalRefresh) modalRefresh();
+    } catch (error) {
+        toast(friendly(error));
+    }
+}
+
+function missionCard(kind, mission, period) {
+    const p = profile || {};
+    const claimPeriod = p[`${kind}MissionPeriod`] === period;
+    const claimed = claimPeriod && (p[`${kind}MissionClaims`] || []).includes(mission.id);
+    const progress = Math.min(mission.goal, Math.max(0, missionProgress(kind, mission, p, period)));
+    const progressBar = h("div", { class: "progress" }, h("div", { style: `width:${(progress / mission.goal) * 100}%` }));
+    progressBar.setAttribute("role", "progressbar");
+    progressBar.setAttribute("aria-label", `${mission.name} progress`);
+    progressBar.setAttribute("aria-valuemin", "0");
+    progressBar.setAttribute("aria-valuemax", String(mission.goal));
+    progressBar.setAttribute("aria-valuenow", String(progress));
+    const claimButton = btn(
+        claimed ? "Claimed" : `Claim +${mission.reward} coins`,
+        () => claimMission(kind, mission.id),
+        `action small${claimed ? " ghost" : ""}`
+    );
+    claimButton.disabled = claimed || progress < mission.goal;
+    return h("article", { class: "mission-card" },
+        h("div", { class: "mission-head" },
+            h("div", { class: "grow" },
+                h("b", { textContent: `${mission.icon} ${mission.name}` }),
+                h("p", { textContent: mission.description })),
+            h("span", { class: "shop-balance", textContent: `🪙 ${mission.reward}` })),
+        progressBar,
+        h("div", { class: "mission-meta" },
+            h("span", { textContent: `${progress} / ${mission.goal}` }),
+            h("span", { textContent: claimed ? "✅ Claimed" : progress >= mission.goal ? "Ready to claim" : "In progress" })),
+        h("div", { class: "row-btns" }, claimButton)
+    );
+}
+
+function openMissions() {
+    if (!currentUser || !profile) {
+        openAuth("login");
+        return;
+    }
+    const render = () => {
+        const day = dayStr();
+        const week = weekStr();
+        modalBody.replaceChildren(
+            h("h2", { textContent: "🎯 Missions" }),
+            h("div", { class: "shop-balance", textContent: `🪙 ${Number(profile?.coins) || 0} coins` }),
+            h("p", { class: "muted", textContent: "Finish daily and weekly goals for coins and bonus XP. Daily missions reset at local midnight; weekly missions reset Monday." }),
+            h("section", { class: "group-section" }, h("h3", { textContent: "☀️ Daily missions" }), DAILY_MISSIONS.map(mission => missionCard("daily", mission, day))),
+            h("section", { class: "group-section" }, h("h3", { textContent: "📆 Weekly missions" }), WEEKLY_MISSIONS.map(mission => missionCard("weekly", mission, week)))
+        );
+    };
+    openModal();
+    render();
+    modalRefresh = render;
+}
+
+/* ====================== Cosmetic shop ====================== */
+function openCosmeticShop() {
+    if (!currentUser || !profile) {
+        openAuth("login");
+        return;
+    }
+
+    const uid = currentUser.uid;
+    const list = h("div", { class: "muted", textContent: "Loading your inventory..." });
+    const preview = h("div", { class: "shop-preview" });
+    const error = h("p", { class: "err", role: "alert" });
+    const balance = h("span", { class: "shop-balance" });
+    let owned = new Set();
+    let previewItem = null;
+
+    const renderPreview = item => {
+        previewItem = item;
+        const activeBackground = item.type === "background" ? item : equippedCosmetic(profile, "background");
+        const equipped = { ...(profile?.equippedCosmetics || {}) };
+        if (item.type === "frame") equipped.frame = item.id;
+        const previewProfile = { ...profile, equippedCosmetics: equipped };
+        const title = item.type === "title" ? item.value : profile?.profileTitle || "Casual Gamer";
+        const card = h("article", {
+            class: `profile-card theme-${profile?.profileTheme || "aurora"}${activeBackground ? ` store-bg-${activeBackground.value}` : ""}`
+        }, h("div", { class: "profile-head" }, avatarEl(previewProfile),
+            h("div", {}, h("b", { textContent: profile?.username || "Your profile" }),
+                h("div", { class: "profile-title", textContent: title }))));
+        preview.replaceChildren(h("b", { textContent: `Preview: ${item.name}` }), card);
+    };
+
+    const equip = async item => {
+        const isEquipped = item.type === "title"
+            ? profile?.profileTitle === item.value
+            : profile?.equippedCosmetics?.[item.type] === item.id;
+        const ref = doc(db, "users", uid);
+        try {
+            if (item.type === "title") {
+                const profileTitle = isEquipped ? "Casual Gamer" : item.value;
+                await updateDoc(ref, { profileTitle });
+                profile = { ...profile, profileTitle };
+            } else {
+                const equippedCosmetics = { ...(profile?.equippedCosmetics || {}), [item.type]: isEquipped ? "" : item.id };
+                await updateDoc(ref, { equippedCosmetics });
+                profile = { ...profile, equippedCosmetics };
+            }
+            toast(isEquipped ? `${item.name} unequipped.` : `${item.name} equipped.`);
+            render();
+            if (previewItem) renderPreview(previewItem);
+        } catch (ex) { error.textContent = friendly(ex); }
+    };
+
+    const buy = async item => {
+        error.textContent = "";
+        const userRef = doc(db, "users", uid);
+        const itemRef = doc(db, "users", uid, "inventory", item.id);
+        try {
+            await runTransaction(db, async transaction => {
+                const [userSnap, itemSnap] = await Promise.all([
+                    transaction.get(userRef), transaction.get(itemRef)
+                ]);
+                if (!userSnap.exists()) throw new Error("Your player profile is unavailable.");
+                if (itemSnap.exists()) throw new Error("You already own this cosmetic.");
+                const player = userSnap.data();
+                const coins = Number(player.coins) || 0;
+                if (coins < item.price) throw new Error("You don't have enough coins yet.");
+                transaction.update(userRef, {
+                    coins: coins - item.price,
+                    cosmeticsOwned: arrayUnion(item.id)
+                });
+                transaction.set(itemRef, { itemId: item.id, purchasedAt: serverTimestamp() });
+            });
+            owned.add(item.id);
+            profile = {
+                ...profile,
+                coins: Math.max(0, (Number(profile?.coins) || 0) - item.price),
+                cosmeticsOwned: [...new Set([...(profile?.cosmeticsOwned || []), item.id])]
+            };
+            toast(`${item.name} added to your inventory.`);
+            render();
+        } catch (ex) { error.textContent = friendly(ex); }
+    };
+
+    const render = () => {
+        balance.textContent = `🪙 ${Number(profile?.coins) || 0} coins`;
+        list.replaceChildren(h("div", { class: "shop-grid" }, COSMETIC_CATALOG.map(item => {
+            const hasItem = owned.has(item.id);
+            const equipped = item.type === "title"
+                ? profile?.profileTitle === item.value
+                : profile?.equippedCosmetics?.[item.type] === item.id;
+            const action = hasItem
+                ? btn(equipped ? "Unequip" : "Equip", () => equip(item), "action small")
+                : h("button", {
+                    class: "action small",
+                    type: "button",
+                    textContent: `Buy · ${item.price} coins`,
+                    disabled: (Number(profile?.coins) || 0) < item.price,
+                    onclick: () => buy(item)
+                });
+            return h("article", { class: "shop-item" },
+                h("div", { class: "shop-icon", textContent: item.icon, "aria-hidden": "true" }),
+                h("span", { class: `rarity ${item.rarity}`, textContent: item.rarity }),
+                h("h3", { textContent: item.name }),
+                h("p", { textContent: item.description }),
+                h("div", { class: "row-btns" },
+                    btn("Preview", () => renderPreview(item), "action small ghost"),
+                    action,
+                    hasItem ? h("span", { class: "muted", textContent: equipped ? "Equipped" : "Owned" }) : null));
+        })));
+    };
+
+    openModal(
+        h("h2", { textContent: "🛍️ Cosmetic shop" }),
+        h("p", { class: "muted", textContent: "Spend coins earned from playing, achievements, and missions. Cosmetics are profile-only and provide no gameplay advantage." }),
+        balance, preview, error, list
+    );
+    const token = modalToken;
+    getDocs(collection(db, "users", uid, "inventory")).then(snap => {
+        if (token !== modalToken || currentUser?.uid !== uid) return;
+        owned = new Set(snap.docs.map(item => item.id));
+        render();
+        renderPreview(COSMETIC_CATALOG[0]);
+    }).catch(ex => {
+        if (token === modalToken) list.replaceChildren(h("p", { class: "err", textContent: `Inventory unavailable: ${friendly(ex)}` }));
+    });
     modalRefresh = render;
 }
 
@@ -3655,6 +4008,8 @@ accountBtn.addEventListener("click", () => {
 document.getElementById("chatBtn").addEventListener("click", () => toggleChat());
 document.getElementById("chatClose").addEventListener("click", () => toggleChat(false));
 document.getElementById("achBtn").addEventListener("click", openAchievements);
+document.getElementById("missionsBtn").addEventListener("click", openMissions);
+document.getElementById("shopBtn").addEventListener("click", openCosmeticShop);
 document.getElementById("boardBtn").addEventListener("click", openLeaderboards);
 document.getElementById("friendsBtn").addEventListener("click", openFriends);
 groupsButton.addEventListener("click", openGroups);
@@ -4500,9 +4855,23 @@ function toggleFavorite(id) {
     else favorites.delete(id);
 
     if (currentUser && profile) {
-        updateDoc(doc(db, "users", currentUser.uid), {
-            favorites: adding ? arrayUnion(id) : arrayRemove(id)
-        }).catch(err => console.warn("Favorite sync failed:", err));
+        const updates = { favorites: adding ? arrayUnion(id) : arrayRemove(id) };
+        if (adding) {
+            const today = dayStr();
+            const week = weekStr();
+            const sameDay = profile.dailyFavoriteDay === today;
+            const sameWeek = profile.weeklyFavoriteWeek === week;
+            if (!sameDay || !(profile.dailyFavoriteIds || []).includes(id)) {
+                updates.dailyFavoriteDay = today;
+                updates.dailyFavoriteIds = sameDay ? arrayUnion(id) : [id];
+            }
+            if (!sameWeek || !(profile.weeklyFavoriteIds || []).includes(id)) {
+                updates.weeklyFavoriteWeek = week;
+                updates.weeklyFavoriteIds = sameWeek ? arrayUnion(id) : [id];
+            }
+        }
+        updateDoc(doc(db, "users", currentUser.uid), updates)
+            .catch(err => console.warn("Favorite sync failed:", err));
     } else {
         localStorage.setItem(
             "anderdingus-favorites",
