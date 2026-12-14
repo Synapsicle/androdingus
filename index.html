@@ -834,12 +834,253 @@ hr { border: none; border-top: 1px solid rgba(255,255,255,.12); margin: 18px 0; 
         animation-iteration-count: 1 !important;
     }
 }
+
+/* ---------- Anderdingus visual system ---------- */
+:root {
+    color-scheme: dark;
+    --accent: #9b8cff;
+    --accent-strong: #7866f5;
+    --accent-soft: rgba(155,140,255,.16);
+    --mint: #65e6c2;
+    --bg: #0b0e17;
+    --surface: #121725;
+    --surface-raised: #191f30;
+    --surface-hover: #20283a;
+    --line: rgba(190,205,235,.12);
+    --text: #f3f5ff;
+    --muted: #9da8bf;
+    --radius-card: 18px;
+    --shadow-card: 0 18px 50px rgba(0,0,0,.24);
+    --sidebar-width: 248px;
+}
+
+html { scroll-behavior: smooth; background: var(--bg); }
+body {
+    color: var(--text);
+    background:
+        radial-gradient(ellipse at 68% -12%, rgba(114,91,224,.19), transparent 38%),
+        radial-gradient(ellipse at 102% 42%, rgba(51,195,170,.07), transparent 34%),
+        var(--bg);
+    font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    letter-spacing: .005em;
+}
+button, input, textarea, select { font: inherit; }
+button { color: inherit; }
+
+.sidebar {
+    width: var(--sidebar-width);
+    padding: 18px 14px 22px;
+    border-right: 1px solid var(--line);
+    background: rgba(13,17,28,.94);
+    box-shadow: 14px 0 42px rgba(0,0,0,.18);
+    backdrop-filter: blur(18px);
+}
+.sidebar-brand { display: flex; align-items: center; gap: 11px; padding: 6px 8px 18px; }
+.sidebar-brand-mark {
+    display: grid; place-items: center; width: 42px; height: 42px; flex: none;
+    border: 1px solid rgba(255,255,255,.16); border-radius: 14px;
+    background: linear-gradient(145deg, #9b8cff, #5c55bc 70%, #3b8f91);
+    box-shadow: 0 8px 22px rgba(120,102,245,.25); font-size: 21px;
+}
+.sidebar-brand b { display: block; font-size: 15px; letter-spacing: .04em; }
+.sidebar-brand small { display: block; margin-top: 2px; color: var(--muted); font-size: 11px; }
+.sidebar h2 { display: none; }
+.primary-nav { display: grid; gap: 5px; margin: 0 0 20px; }
+.primary-nav button {
+    display: flex; align-items: center; gap: 11px; width: 100%; padding: 10px 12px;
+    border: 1px solid transparent; border-radius: 11px; background: transparent;
+    color: #b6bfd2; text-align: left; cursor: pointer; transition: .18s ease;
+}
+.primary-nav button:hover, .primary-nav button.active {
+    color: #fff; border-color: rgba(155,140,255,.2); background: var(--accent-soft); transform: translateX(2px);
+}
+.primary-nav button.active { box-shadow: inset 3px 0 var(--accent); }
+.primary-nav .nav-icon { width: 22px; text-align: center; font-size: 16px; }
+.sidebar-section-label {
+    margin: 14px 8px 8px; color: #78839a; font-size: 10px; font-weight: 800;
+    letter-spacing: .14em; text-transform: uppercase;
+}
+.category {
+    margin: 3px 0; padding: 9px 10px; border: 1px solid transparent;
+    border-radius: 10px; background: transparent; color: #aab4ca; font-size: 13px;
+    transition: .16s ease;
+}
+.category:hover, .category.active { border-color: var(--line); background: var(--surface-raised); color: #fff; }
+.category.active { box-shadow: inset 3px 0 var(--accent); }
+#categoryToggle { display: none; }
+
+#userbar {
+    position: fixed; z-index: 20; top: 14px; right: 20px; left: calc(var(--sidebar-width) + 22px);
+    display: flex; flex-wrap: nowrap; align-items: center; justify-content: flex-end; gap: 7px; height: 56px; max-width: none; padding: 8px;
+    overflow-x: auto; border: 1px solid var(--line); border-radius: 15px;
+    background: rgba(18,23,37,.84); box-shadow: 0 12px 36px rgba(0,0,0,.2); backdrop-filter: blur(16px);
+    scrollbar-width: none;
+}
+#userbar::-webkit-scrollbar { display: none; }
+#userbar .action { flex: none; }
+.main { min-height: 100vh; margin-left: var(--sidebar-width); padding: 92px clamp(18px,3vw,48px) 48px; }
+main > header { max-width: 1500px; margin: 0 auto 24px; padding: 28px clamp(18px,3vw,42px); text-align: left; border: 1px solid var(--line); border-radius: 24px; background: linear-gradient(112deg,rgba(30,34,57,.95),rgba(22,31,45,.88)); box-shadow: var(--shadow-card); }
+main > header h1 { margin: 0; font-size: clamp(24px,3vw,38px); letter-spacing: .045em; background: linear-gradient(100deg,#fff 18%,#c9c1ff 62%,#8fe6d2); }
+main > header h1 { color: transparent; background-clip: text; -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+main > header > p { margin: 8px 0 20px; color: #b4bfd2; font-size: 14px; }
+.search-row { justify-content: flex-start; margin: 18px 0 12px; }
+input, textarea, select {
+    width: auto; max-width: 100%; border: 1px solid var(--line); border-radius: 11px;
+    outline: none; background: #101523; color: var(--text); box-shadow: inset 0 1px rgba(255,255,255,.025);
+}
+input:focus, textarea:focus, select:focus { border-color: rgba(155,140,255,.7); box-shadow: 0 0 0 3px rgba(155,140,255,.13); }
+#search { width: min(520px,100%); padding: 13px 15px; }
+.search-row select { min-height: 46px; }
+.action, .play, .vote, .favorite {
+    border: 1px solid rgba(255,255,255,.13); border-radius: 11px; font-weight: 700;
+    transition: transform .16s ease, box-shadow .16s ease, background .16s ease, border-color .16s ease;
+}
+.action { background: linear-gradient(135deg,#8271f5,#6757d6); color: white; box-shadow: 0 7px 18px rgba(104,87,214,.19); }
+.action:hover, .play:hover { transform: translateY(-2px); box-shadow: 0 10px 24px rgba(105,86,220,.28); }
+.action.ghost { background: #1a2030; color: #e6e9f4; box-shadow: none; }
+.action.ghost:hover { border-color: rgba(155,140,255,.4); background: #252b3e; }
+.action.danger { background: #762f48; }
+#dailyBar { border: 1px solid rgba(101,230,194,.2); border-radius: 15px; background: linear-gradient(100deg,rgba(101,230,194,.09),rgba(155,140,255,.08)); }
+#status { color: var(--muted); }
+#dashboard { max-width: 1500px; margin: 0 auto 28px; }
+.dashboard-head, .dashboard-section, .dashboard-feature, .dashboard-customize {
+    border-color: var(--line); border-radius: var(--radius-card); background: rgba(18,23,37,.78); box-shadow: var(--shadow-card);
+}
+.dashboard-head { padding: 20px 24px; }
+.dashboard-head h2 { font-size: clamp(20px,2.4vw,27px); }
+.dashboard-hero { align-items: stretch; margin-bottom: 18px; padding: 25px; background: radial-gradient(ellipse at 82% 10%,rgba(101,230,194,.13),transparent 30%),linear-gradient(112deg,rgba(37,34,69,.96),rgba(22,31,45,.93)); }
+.dashboard-hero > div:first-child { flex: 1; }
+.dashboard-hero .sidebar-section-label { margin: 0 0 10px; color: #b6aaff; }
+.dashboard-hero .nav-actions { margin-top: 16px; }
+.dashboard-player-stats { display: flex; min-width: 250px; flex-direction: column; justify-content: center; gap: 8px; padding: 14px; border: 1px solid var(--line); border-radius: 14px; background: rgba(8,12,22,.35); }
+.dashboard-player-stats .progress { margin: 4px 0; }
+.dashboard-player-stats small { color: var(--muted); }
+.game-detail-cover { height: clamp(150px,28vw,300px); overflow: hidden; display: grid; place-items: center; border: 1px solid var(--line); border-radius: 16px; background: radial-gradient(ellipse at center,rgba(155,140,255,.25),transparent 65%),#101522; font-size: 64px; }
+.game-detail-cover img { width: 100%; height: 100%; object-fit: cover; }
+.game-detail-meta { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 12px 0; }
+.game-detail-description { color: #d3d9e8; white-space: pre-wrap; overflow-wrap: anywhere; }
+.collection-game-row { justify-content: space-between; padding: 8px 0; border-top: 1px solid var(--line); }
+.collection-card h3 { margin: 0 0 6px; }
+.collection-card p { margin: 4px 0 9px; }
+.collection-card-head { display: flex; justify-content: space-between; gap: 10px; }
+.collection-game-list { margin: 10px 0; }
+.collection-suggestions { display: grid; grid-template-columns: repeat(auto-fit,minmax(150px,1fr)); gap: 6px; margin: 6px 0; }
+.challenge-head { display: flex; justify-content: space-between; gap: 10px; align-items: flex-start; }
+.challenge-head h3, .event-card h3 { margin: 0 0 6px; }
+.challenge-card input { width: 120px; }
+.dashboard-hero .stat-tile { padding: 0; border: 0; background: none; }
+.dashboard-section { padding: 18px 20px; margin: 15px 0; }
+.dashboard-section h3 { margin-top: 0; }
+.dashboard-game, .chip { border: 1px solid var(--line); border-radius: 14px; background: var(--surface-raised); color: var(--text); }
+.dashboard-game:hover, .chip:hover { border-color: rgba(155,140,255,.5); background: var(--surface-hover); }
+#games { display: grid; grid-template-columns: repeat(auto-fill,minmax(205px,1fr)); gap: 16px; max-width: 1500px; margin: 0 auto; }
+.game {
+    position: relative; min-width: 0; overflow: hidden; padding: 11px; border: 1px solid var(--line);
+    border-radius: var(--radius-card); background: linear-gradient(160deg,rgba(25,31,48,.98),rgba(17,22,35,.98));
+    box-shadow: 0 10px 30px rgba(0,0,0,.17); transition: transform .2s ease,border-color .2s ease,box-shadow .2s ease;
+}
+.game:hover { transform: translateY(-5px); border-color: rgba(155,140,255,.42); box-shadow: 0 18px 38px rgba(0,0,0,.3); }
+.game-icon { position: relative; display: grid; place-items: center; width: 100%; height: auto; aspect-ratio: 16 / 10; overflow: hidden; border: 1px solid rgba(255,255,255,.06); border-radius: 12px; background: radial-gradient(ellipse at 50% 20%,rgba(155,140,255,.22),transparent 70%),#101522; font-size: 38px; }
+.game-icon img { width: 100%; height: 100%; object-fit: cover; transition: transform .35s ease; }
+.game:hover .game-icon img { transform: scale(1.05); }
+.game h3 { margin: 12px 2px 5px; font-size: 15px; line-height: 1.35; }
+.game p { min-height: 36px; margin: 0 2px 11px; color: var(--muted); font-size: 12px; }
+.game-actions { flex-wrap: wrap; gap: 6px; }
+.game-actions > button { min-height: 34px; }
+.play { padding: 8px 12px; background: linear-gradient(135deg,#8271f5,#6757d6); color: white; cursor: pointer; }
+.favorite, .vote { background: #21283a; color: #d7dded; cursor: pointer; }
+.favorite:hover, .vote:hover, .vote.on { border-color: rgba(101,230,194,.45); background: rgba(101,230,194,.12); }
+#loadMore { display: block; margin: 28px auto; }
+.empty-state { padding: 50px 20px; border: 1px dashed rgba(190,205,235,.2); border-radius: 18px; background: rgba(18,23,37,.5); color: var(--muted); }
+#overlay { background: rgba(4,6,12,.76); backdrop-filter: blur(10px); }
+#modal { border: 1px solid rgba(190,205,235,.17); border-radius: 20px; background: #141a28; box-shadow: 0 28px 90px rgba(0,0,0,.55); }
+#modalClose { border-radius: 10px; background: rgba(255,255,255,.08); }
+.profile-card, .group-card, .item, .notification-row, .mission-card, .shop-item { border-color: var(--line); border-radius: 14px; }
+.profile-card { box-shadow: var(--shadow-card); }
+#chat { border-left: 1px solid var(--line); background: #121725; box-shadow: -20px 0 60px rgba(0,0,0,.35); }
+#chat header, #chatForm { border-color: var(--line); background: #171d2c; }
+.toast { border: 1px solid rgba(155,140,255,.45); border-radius: 13px; background: #191f30; }
+.skeleton { position: relative; overflow: hidden; background: #20283a; }
+.skeleton::after { position: absolute; inset: 0; content: ""; transform: translateX(-100%); background: linear-gradient(90deg,transparent,rgba(255,255,255,.08),transparent); animation: shimmer 1.4s infinite; }
+.skeleton-cover { height: 118px; margin-bottom: 12px; border-radius: 12px; background: #2a3244; }
+.skeleton-line { height: 12px; margin: 8px 0; border-radius: 7px; background: #2a3244; }
+@keyframes shimmer { to { transform: translateX(100%); } }
+.stats-grid, .collection-grid, .event-grid { display: grid; grid-template-columns: repeat(auto-fit,minmax(180px,1fr)); gap: 12px; }
+.stat-tile, .collection-card, .event-card, .challenge-card, .activity-card { padding: 15px; border: 1px solid var(--line); border-radius: 15px; background: var(--surface-raised); }
+.stat-tile strong { display: block; font-size: 24px; }
+.stat-tile span, .muted, .collection-meta { color: var(--muted); }
+.collection-card, .event-card, .challenge-card, .activity-card { margin: 9px 0; }
+.collection-game-row, .nav-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.activity-card { display: flex; align-items: flex-start; gap: 12px; }
+.activity-card .activity-content { flex: 1; min-width: 0; }
+.activity-card time { color: var(--muted); font-size: 12px; }
+.player-new-tab-fallback { position: fixed; z-index: 5; right: 12px; bottom: 12px; left: 12px; padding: 11px 14px; border: 1px solid rgba(155,140,255,.3); border-radius: 12px; background: rgba(16,21,34,.96); color: #e8ebf6; font: 14px/1.45 system-ui,sans-serif; }
+.player-new-tab-fallback button { margin-left: 8px; padding: 7px 11px; border: 1px solid rgba(255,255,255,.2); border-radius: 8px; background: #6554d2; color: white; font: inherit; cursor: pointer; }
+.player-new-tab-fallback a { margin-left: 8px; color: #c9c1ff; }
+@media (max-width: 900px) {
+    :root { --sidebar-width: 215px; }
+    #userbar { left: calc(var(--sidebar-width) + 12px); right: 12px; }
+    .main { padding-right: 16px; padding-left: 16px; }
+    #games { grid-template-columns: repeat(auto-fill,minmax(175px,1fr)); gap: 12px; }
+}
+@media (max-width: 700px) {
+    .sidebar {
+        position: fixed; z-index: 40; top: auto; right: 0; bottom: 0; left: 0; width: 100%; height: auto;
+        display: block; padding: 7px 8px max(7px,env(safe-area-inset-bottom)); border-top: 1px solid var(--line); border-right: 0;
+        background: rgba(13,17,28,.97); box-shadow: 0 -12px 36px rgba(0,0,0,.3);
+    }
+    .sidebar-brand, .sidebar-section-label { display: none; }
+    .primary-nav { display: flex; gap: 4px; margin: 0; overflow-x: auto; scrollbar-width: none; }
+    .primary-nav button { min-width: 64px; flex: 1; justify-content: center; flex-direction: column; gap: 2px; padding: 7px 5px; font-size: 10px; white-space: nowrap; }
+    .primary-nav button:hover, .primary-nav button.active { transform: none; }
+    .primary-nav .nav-icon { width: auto; font-size: 17px; }
+    #categoryToggle { display: block; position: absolute; right: 10px; bottom: calc(100% + 10px); width: auto; padding: 9px 12px; border: 1px solid var(--line); border-radius: 11px; background: rgba(18,23,37,.96); color: white; box-shadow: var(--shadow-card); }
+    .sidebar > .category, .sidebar #categories { display: none; }
+    .sidebar.categories-open > .category { display: block; }
+    .sidebar.categories-open #categories { position: absolute; right: 10px; bottom: calc(100% + 55px); left: 10px; display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); max-height: 55vh; overflow-y: auto; padding: 10px; border: 1px solid var(--line); border-radius: 14px; background: #131a29; box-shadow: var(--shadow-card); }
+    .sidebar.categories-open > .category { display: none; }
+    .main { margin: 0; padding: 76px 12px 104px; }
+    #userbar { position: fixed; z-index: 30; top: 8px; right: 8px; left: 8px; justify-content: flex-start; gap: 5px; height: 48px; padding: 6px; border-radius: 12px; }
+    #userbar .action { padding: 7px 9px; font-size: 11px; }
+    main > header { margin-bottom: 15px; padding: 20px 15px; border-radius: 18px; }
+    main > header h1 { font-size: 24px; }
+    .search-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    #search { grid-column: 1 / -1; width: 100%; }
+    .search-row select, .search-row #random { width: 100%; }
+    #games { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 9px; }
+    .game { padding: 8px; border-radius: 14px; }
+    .game h3 { font-size: 13px; }
+    .game p { font-size: 11px; }
+    .game-actions { gap: 5px; }
+    .game-actions > button { padding: 7px 9px; font-size: 11px; }
+    .dashboard-head { padding: 15px; }
+    .dashboard-section { padding: 14px; }
+    .dashboard-hero { flex-direction: column; }
+    .dashboard-player-stats { min-width: 0; }
+    .collection-card-head, .challenge-head { flex-direction: column; }
+}
 </style>
 </head>
 
 <body>
 
-<aside class="sidebar" aria-label="Game categories">
+<aside class="sidebar" aria-label="Primary navigation and game categories">
+    <div class="sidebar-brand">
+        <span class="sidebar-brand-mark" aria-hidden="true">🎮</span>
+        <span><b>ANDERDINGUS</b><small>PLAY SOMETHING NEW</small></span>
+    </div>
+    <nav class="primary-nav" aria-label="Main navigation">
+        <button type="button" class="active" data-app-view="home"><span class="nav-icon">⌂</span><span>Home</span></button>
+        <button type="button" data-app-view="discover"><span class="nav-icon">🔎</span><span>Discover</span></button>
+        <button type="button" data-app-view="collections"><span class="nav-icon">📚</span><span>Collections</span></button>
+        <button type="button" data-app-view="activity"><span class="nav-icon">📰</span><span>Activity</span></button>
+        <button type="button" data-app-view="challenges"><span class="nav-icon">⚔️</span><span>Challenges</span></button>
+        <button type="button" data-app-view="events"><span class="nav-icon">🎉</span><span>Events</span></button>
+        <button type="button" data-app-view="stats"><span class="nav-icon">📈</span><span>Stats</span></button>
+        <button type="button" data-app-view="community"><span class="nav-icon">🏘️</span><span>Community</span></button>
+        <button type="button" data-app-view="profile"><span class="nav-icon">👤</span><span>Profile</span></button>
+    </nav>
+    <div class="sidebar-section-label">Browse categories</div>
     <button id="categoryToggle" type="button" aria-controls="categories" aria-expanded="false">☰ Categories</button>
     <h2>🎮 Categories</h2>
     <button class="category active" data-category="All" aria-pressed="true">All Games</button>
@@ -889,9 +1130,21 @@ hr { border: none; border-top: 1px solid rgba(255,255,255,.12); margin: 18px 0; 
 </header>
 
 <section id="dashboard" aria-labelledby="dashboardTitle" hidden>
+    <div id="dashboardHero" class="dashboard-head dashboard-hero">
+        <div>
+            <p class="sidebar-section-label">YOUR PLAYER HUB</p>
+            <h2 id="dashboardTitle">Welcome back, Player</h2>
+            <p>Pick up where you left off or discover something new.</p>
+            <div class="nav-actions">
+                <button class="action small" type="button" data-dashboard-action="discover">Explore games</button>
+                <button class="action small ghost" type="button" data-dashboard-action="random">Surprise me</button>
+            </div>
+        </div>
+        <div id="dashboardPlayerStats" class="dashboard-player-stats"></div>
+    </div>
     <div class="dashboard-head">
         <div>
-            <h2 id="dashboardTitle">Your game dashboard</h2>
+            <h2>Your game dashboard</h2>
             <p>Pick up where you left off or discover something new.</p>
         </div>
         <button class="action small ghost" id="dashboardCustomize" type="button">⚙ Customize</button>
@@ -1183,7 +1436,8 @@ const COSMETIC_CATALOG = [
     { id: "frame_ice", name: "Frost Frame", type: "frame", value: "ice", icon: "❄️", description: "A cool cyan avatar frame.", rarity: "rare", price: 125 },
     { id: "frame_prism", name: "Prism Frame", type: "frame", value: "prism", icon: "💠", description: "A luminous violet avatar frame.", rarity: "epic", price: 190 },
     { id: "title_arcade_star", name: "Arcade Star", type: "title", value: "Arcade Star", icon: "🌟", description: "A collectible profile title.", rarity: "rare", price: 140 },
-    { id: "title_pixel_pioneer", name: "Pixel Pioneer", type: "title", value: "Pixel Pioneer", icon: "🕹️", description: "A collectible retro-gaming title.", rarity: "epic", price: 200 }
+    { id: "title_pixel_pioneer", name: "Pixel Pioneer", type: "title", value: "Pixel Pioneer", icon: "🕹️", description: "A collectible retro-gaming title.", rarity: "epic", price: 200 },
+    { id: "event_starlight", name: "Starlight Guardian", type: "title", value: "Starlight Guardian", icon: "✨", description: "An event-exclusive title earned from a seasonal community challenge.", rarity: "epic", price: 0, rewardOnly: true }
 ];
 
 const DAILY_MISSIONS = [
@@ -1359,6 +1613,7 @@ function checkAchievements() {
         if (unlocked.length) {
             toast(`🪙 +${unlocked.length * 25} coins from achievements`);
             track("achievement_unlocked", { ids: unlocked.map(a => a.id).join(",") });
+            recordSocialActivity("achievement", `unlocked ${unlocked.length} achievement${unlocked.length === 1 ? "" : "s"}`);
         }
     }).catch(err => {
         console.warn("Achievement save failed:", err);
@@ -1548,6 +1803,8 @@ function recordPlay(game, viaRandom) {
 
     setDoc(doc(db, "gameStats", sk(game)), { name, plays: increment(1), lastPlayedAt: serverTimestamp() }, { merge: true })
         .catch(() => {});
+    recordSocialActivity("play", `played ${name}`, game);
+    updateEventProgressOnPlay();
     const statId = sk(game);
     const previousRank = dashboardRank.mostPlayed.find(item => item.id === statId) || {};
     const updatedRank = { ...previousRank, id: statId, name, plays: (Number(previousRank.plays) || 0) + 1 };
@@ -1767,6 +2024,7 @@ function defaultProfile(name) {
         profileTheme: "aurora",
         profileTitle: "Casual Gamer",
         profileVisibility: "public",
+        activityVisibility: "friends",
         favorites: [],
         coins: 0,
         cosmeticsOwned: [],
@@ -2264,6 +2522,11 @@ function editForm(p) {
         h("option", { value: "friends", textContent: "Friends only", selected: p.profileVisibility === "friends" }),
         h("option", { value: "private", textContent: "Private", selected: p.profileVisibility === "private" })
     ]);
+    const activityVisibilitySelect = h("select", {}, [
+        h("option", { value: "friends", textContent: "Friends only", selected: (p.activityVisibility || "friends") === "friends" }),
+        h("option", { value: "public", textContent: "Public", selected: p.activityVisibility === "public" }),
+        h("option", { value: "private", textContent: "Private · don't share activity", selected: p.activityVisibility === "private" })
+    ]);
     const err = h("p", { class: "err" });
 
     return h("form", {
@@ -2277,6 +2540,7 @@ function editForm(p) {
                     profileTheme: themeSelect.value,
                     profileTitle: titleSelect.value,
                     profileVisibility: visibilitySelect.value,
+                    activityVisibility: activityVisibilitySelect.value,
                     bio: bio.value.trim().slice(0, 160),
                     pinnedGames: pinnedGames.map(k => ({ k, n: String(names.get(k) || k).slice(0, 80) })),
                     pinnedAch
@@ -2294,6 +2558,7 @@ function editForm(p) {
         h("span", { class: "muted", textContent: "Profile background" }), themeSelect,
         h("span", { class: "muted", textContent: "Display title" }), titleSelect,
         h("span", { class: "muted", textContent: "Profile visibility" }), visibilitySelect,
+        h("span", { class: "muted", textContent: "Activity feed visibility" }), activityVisibilitySelect,
         h("span", { class: "muted", textContent: "Avatar frame" }), framePicker,
         h("span", { class: "muted", textContent: "Chat name color" }), namePicker,
         h("span", { class: "muted", textContent: "Bio" }), bio,
@@ -2503,6 +2768,10 @@ function openCosmeticShop() {
     };
 
     const buy = async item => {
+        if (item.rewardOnly) {
+            toast("This cosmetic can only be earned from its seasonal event.");
+            return;
+        }
         error.textContent = "";
         const userRef = doc(db, "users", uid);
         const itemRef = doc(db, "users", uid, "inventory", item.id);
@@ -2542,6 +2811,7 @@ function openCosmeticShop() {
                 : profile?.equippedCosmetics?.[item.type] === item.id;
             const action = hasItem
                 ? btn(equipped ? "Unequip" : "Equip", () => equip(item), "action small")
+                : item.rewardOnly ? h("span", { class: "muted", textContent: "Earn during a seasonal event" })
                 : h("button", {
                     class: "action small",
                     type: "button",
@@ -2677,6 +2947,7 @@ async function openNotifications() {
                 : item.type === "achievement" ? "Achievement unlocked"
                 : item.type === "level_up" ? "Level up"
                 : item.type === "profile_comment" ? "Profile comment"
+                : item.type === "challenge" ? "Friend challenge"
                 : item.type === "announcement" ? "Community announcement"
                 : "Notification";
             const content = h("div", { class: "grow" },
@@ -2686,6 +2957,7 @@ async function openNotifications() {
             const actions = [];
 
             if (item.type === "friend_request") actions.push(btn("Friends", openFriends));
+            if (item.type === "challenge") actions.push(btn("View challenges", openChallenges));
             if (item.type === "message" && item.actorUid) actions.push(btn("Reply", () => openDM(item.actorUid)));
             if (item.type === "game_invite" && item.gameKey) actions.push(btn("Play game", async () => {
                 const game = allGames.find(candidate => gameKey(candidate) === item.gameKey);
@@ -2707,7 +2979,7 @@ async function openNotifications() {
             if (!item.read) actions.push(btn("Mark read", () => updateDoc(doc(db, "users", currentUser.uid, "notifications", item.id), { read: true }).catch(ex => toast(friendly(ex)))));
 
             return h("article", { class: `notification-row${item.read ? "" : " unread"}` },
-                h("span", { textContent: item.type === "achievement" ? "🏆" : item.type === "game_invite" ? "🎮" : "🔔", "aria-hidden": "true" }),
+                h("span", { textContent: item.type === "achievement" ? "🏆" : item.type === "game_invite" ? "🎮" : item.type === "challenge" ? "⚔️" : "🔔", "aria-hidden": "true" }),
                 content,
                 actions.length ? h("div", { class: "row-btns", style: "margin:0" }, actions) : null);
         });
@@ -3813,14 +4085,56 @@ function dailyActivityMarkup(data) {
     }));
 }
 
+function renderDashboardHero() {
+    const heading = document.getElementById("dashboardTitle");
+    const statsRoot = document.getElementById("dashboardPlayerStats");
+    if (!heading || !statsRoot) return;
+    if (!currentUser || !profile) {
+        heading.textContent = "Welcome to Anderdingus";
+        statsRoot.replaceChildren(
+            h("b", { textContent: "Your next favorite game is waiting." }),
+            h("small", { textContent: "Sign in to sync your library, missions and friend activity." }),
+            btn("Sign in", () => openAuth("login"), "action small")
+        );
+        return;
+    }
+    const stats = getStats(profile);
+    heading.textContent = `Welcome back, ${String(profile.username || "Player").slice(0, 20)}`;
+    const progress = h("div", { class: "progress", role: "progressbar", "aria-label": `Level ${stats.level} experience`, "aria-valuemin": "0", "aria-valuemax": "100", "aria-valuenow": String(stats.into) },
+        h("div", { style: `width:${stats.into}%` }));
+    statsRoot.replaceChildren(
+        h("div", { class: "dashboard-hero-stats" },
+            h("span", { class: "level-pill", textContent: `⭐ Level ${stats.level}` }),
+            h("span", { class: "shop-balance", textContent: `🪙 ${Number(profile.coins) || 0}` })),
+        progress,
+        h("small", { textContent: `${stats.into}/100 XP to next level · ${Number(profile.gamesPlayed) || 0} games played` }),
+        h("small", { textContent: `${friends.filter(friend => presenceText(profCache.get(friend.uid)?.data || {}).online).length} friends online` })
+    );
+}
+
 function renderDashboard() {
     const show = allGames.length > 0 && currentCategory === "All" && !searchInput.value.trim();
     dashboardElement.hidden = !show;
     if (!show) return;
 
+    renderDashboardHero();
     const visible = new Set(visibleDashboardSections);
     recentSection.hidden = !visible.has("continue") || getRecent().length === 0;
     const sections = [];
+
+    const weeklyMission = WEEKLY_MISSIONS[0];
+    const weeklyProgress = currentUser && profile
+        ? Math.min(weeklyMission.goal, missionProgress("weekly", weeklyMission, profile, weekStr()))
+        : 0;
+    sections.push(h("section", { class: "dashboard-section dashboard-mission" },
+        h("div", { class: "mission-head" },
+            h("div", {}, h("h3", { textContent: "🎯 Weekly mission" }),
+                h("p", { class: "muted", textContent: currentUser ? `${weeklyMission.name}: ${weeklyMission.description}` : "Sign in to track weekly missions and earn rewards." })),
+            h("span", { class: "shop-balance", textContent: `🪙 ${weeklyMission.reward}` })),
+        h("div", { class: "progress", role: "progressbar", "aria-label": `${weeklyMission.name} progress`, "aria-valuemin": "0", "aria-valuemax": String(weeklyMission.goal), "aria-valuenow": String(weeklyProgress) },
+            h("div", { style: `width:${weeklyProgress / weeklyMission.goal * 100}%` })),
+        h("div", { class: "mission-meta" }, h("span", { textContent: `${weeklyProgress}/${weeklyMission.goal}` }),
+            btn(currentUser ? "View all missions" : "Sign in", currentUser ? openMissions : () => openAuth("login"), "action small ghost"))));
 
     if (visible.has("gameOfDay")) {
         const game = gameOfTheDay();
@@ -4068,6 +4382,7 @@ onAuthStateChanged(auth, user => {
                     type: "level_up", actorUid: user.uid, actorName: profile.username,
                     body: `reached level ${nextLevel}`
                 }).catch(() => {});
+                recordSocialActivity("achievement", `reached level ${nextLevel}`);
             }
             knownProfileLevel = nextLevel;
 
@@ -4111,6 +4426,7 @@ onAuthStateChanged(auth, user => {
         // Chat
         startChat();
         startNotifications(user.uid);
+        loadActiveEventsCache();
 
         // Community ratings made by this user
         unsubs.push(onSnapshot(query(collection(db, "votes"), where("uid", "==", user.uid)), snap => {
@@ -4325,6 +4641,10 @@ async function reloadCatalogs(prefetched = new Map()) {
 
 async function initialize() {
     restoreHashState();
+    gamesContainer.replaceChildren(...Array.from({ length: 12 }, () => h("article", { class: "game skeleton", "aria-hidden": "true" },
+        h("div", { class: "skeleton-cover" }),
+        h("div", { class: "skeleton-line", style: "width:70%" }),
+        h("div", { class: "skeleton-line", style: "width:48%" }))));
     await reloadCatalogs();
 }
 
@@ -4834,7 +5154,9 @@ function renderMore() {
         down.setAttribute("aria-label", `Rate ${game.name} thumbs down`);
         down.setAttribute("aria-pressed", String(myVotes.get(id) === -1));
 
-        actions.append(playButton, favoriteButton, up, down);
+        actions.append(playButton,
+            h("button", { class: "action small ghost", type: "button", textContent: "Details", onclick: () => openGameDetails(game) }),
+            favoriteButton, up, down);
         card.append(iconBox, title, description, actions);
 
         gamesContainer.appendChild(card);
@@ -4894,6 +5216,7 @@ function resolveGameURL(game) {
 }
 
 function openGamePlayer(game, viaRandom = false) {
+    return openGameInNewTab(game, viaRandom);
     let gameURL;
     try { gameURL = resolveGameURL(game); }
     catch (error) {
@@ -5107,6 +5430,152 @@ function openGamePlayer(game, viaRandom = false) {
     track("play_game", { game_name: game.name, game_category: game.category || "Other" });
 }
 
+function openGameInNewTab(game, viaRandom = false) {
+    let gameURL;
+    try { gameURL = resolveGameURL(game); }
+    catch (error) {
+        toast(error.message);
+        return false;
+    }
+
+    let playerTab;
+    try { playerTab = window.open("about:blank", "_blank"); }
+    catch { playerTab = null; }
+    if (!playerTab) {
+        toast("Pop-up blocked. Allow pop-ups for Anderdingus Games to launch this game.");
+        return false;
+    }
+
+    const gameName = String(game.name || "Browser game").slice(0, 100);
+    const gameCategory = String(game.category || "Other").slice(0, 50);
+    const appReturnUrl = window.location.href;
+    let frame;
+    try {
+        playerTab.opener = null;
+        const playerDocument = playerTab.document;
+        playerDocument.open();
+        playerDocument.write(`<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Loading game…</title><style>
+            *{box-sizing:border-box}html,body{width:100%;height:100%;margin:0;overflow:hidden;background:#080b12;color:#f4f5ff;font:14px/1.45 system-ui,-apple-system,Segoe UI,sans-serif}
+            body{display:block}.bar{position:fixed;z-index:2;top:10px;right:10px;left:10px;display:flex;align-items:center;gap:12px;min-height:44px;padding:5px 12px;border:1px solid #343b50;border-radius:12px;background:rgba(17,23,37,.9);box-shadow:0 8px 26px #0006;backdrop-filter:blur(12px);opacity:.84;transition:opacity .2s}.bar:hover,.bar:focus-within{opacity:1}
+            .name{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:750}.meta{color:#9da8bf;font-size:12px}.spacer{flex:1}.stage{position:fixed;inset:0;min-height:0}.game-frame{width:100%;height:100%;border:0;background:#080b12}
+            a,.bar button{padding:7px 10px;border:1px solid #343b50;border-radius:8px;background:#1a2131;color:#f4f5ff;text-decoration:none;font:inherit;white-space:nowrap;cursor:pointer}
+            a:hover,.bar button:hover{border-color:#9b8cff;background:#252b3e}
+            .fallback{position:absolute;z-index:3;right:14px;bottom:14px;left:14px;max-width:760px;margin:auto;padding:14px 16px;border:1px solid #45416f;border-radius:13px;background:rgba(17,23,37,.97);box-shadow:0 14px 45px #0008}
+            .fallback[hidden]{display:none}.fallback p{margin:5px 0 11px;color:#c5ccdd}.fallback-actions{display:flex;gap:8px;flex-wrap:wrap}.notice{color:#aab4ca;font-size:12px}
+            @media(max-width:600px){.bar{top:6px;right:6px;left:6px;min-height:42px;gap:6px;padding:5px}.meta{display:none}.bar a,.bar button{padding:6px;font-size:12px}}
+        </style></head><body><header class="bar"><strong class="name" id="gameName"></strong><span class="meta" id="gameCategory"></span><span class="spacer"></span><a id="returnLink">← Anderdingus</a><button type="button" id="helpToggle" aria-expanded="false">Game not loading?</button><button type="button" id="fullscreenButton">⛶ Fullscreen</button></header><main class="stage"><iframe class="game-frame" id="gameFrame" allow="autoplay; fullscreen; gamepad" allowfullscreen referrerpolicy="strict-origin-when-cross-origin" title="Browser game"></iframe><section class="fallback" id="fallbackPanel" hidden role="status"><strong>This game may block embedded play</strong><p>Some game hosts prevent iframe embedding. If the game is blank or shows a connection error, open it directly instead.</p><div class="fallback-actions"><a id="directLink" target="_blank" rel="noopener noreferrer">Open game directly</a><a id="returnLinkPanel">Return to Anderdingus Games</a></div></section></main></body></html>`);
+        playerDocument.close();
+        playerDocument.title = `${gameName} — Anderdingus Games`;
+        playerDocument.getElementById("gameName").textContent = gameName;
+        playerDocument.getElementById("gameCategory").textContent = gameCategory;
+        playerDocument.getElementById("returnLink").href = appReturnUrl;
+        playerDocument.getElementById("returnLinkPanel").href = appReturnUrl;
+        playerDocument.getElementById("directLink").href = gameURL.href;
+        frame = playerDocument.getElementById("gameFrame");
+        frame.title = `${gameName} game player`;
+        frame.src = gameURL.href;
+        const helpToggle = playerDocument.getElementById("helpToggle");
+        const fallbackPanel = playerDocument.getElementById("fallbackPanel");
+        helpToggle.addEventListener("click", () => {
+            fallbackPanel.hidden = !fallbackPanel.hidden;
+            helpToggle.setAttribute("aria-expanded", String(!fallbackPanel.hidden));
+        });
+        frame.addEventListener("error", () => {
+            fallbackPanel.hidden = false;
+            helpToggle.setAttribute("aria-expanded", "true");
+        });
+        playerDocument.getElementById("fullscreenButton").addEventListener("click", async () => {
+            try {
+                if (playerDocument.fullscreenElement) await playerDocument.exitFullscreen();
+                else await frame.requestFullscreen();
+            } catch {
+                fallbackPanel.hidden = false;
+                helpToggle.setAttribute("aria-expanded", "true");
+            }
+        });
+    } catch (error) {
+        try { playerTab.close(); } catch {}
+        console.warn("Could not prepare game tab:", error);
+        toast("The game tab could not be prepared. Please try again.");
+        return false;
+    }
+
+    const playSession = {
+        id: `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`,
+        owner: currentUser?.uid || "guest",
+        gameKey: gameKey(game),
+        gameName,
+        category: gameCategory,
+        startedAt: Date.now(),
+        durationMs: 0,
+        dailyMs: {}
+    };
+    let elapsed = 0;
+    let lastCheckpoint = Date.now();
+    let activeSince = playerTab.document.visibilityState === "hidden" ? null : Date.now();
+    let finished = false;
+    const persistPlaytime = ended => {
+        playSession.durationMs = elapsed;
+        return savePlaytimeSession(playSession, ended);
+    };
+    const accrueActiveTime = () => {
+        if (activeSince === null) return;
+        const now = Date.now();
+        const delta = Math.min(10000, Math.max(0, now - activeSince));
+        activeSince = now;
+        const added = Math.min(delta, Math.max(0, MAX_PLAYTIME_SESSION_MS - elapsed));
+        if (added) {
+            elapsed += added;
+            const today = dayStr(new Date(now));
+            playSession.dailyMs[today] = (playSession.dailyMs[today] || 0) + added;
+        }
+        if (elapsed >= MAX_PLAYTIME_SESSION_MS) activeSince = null;
+    };
+    const finishPlaytime = () => {
+        if (finished) return;
+        accrueActiveTime();
+        activeSince = null;
+        finished = true;
+        persistPlaytime(true);
+        clearInterval(timerInterval);
+        playerTab.document.removeEventListener("visibilitychange", syncVisibility);
+        playerTab.removeEventListener("pagehide", finishPlaytime);
+        window.removeEventListener("pagehide", finishPlaytime);
+    };
+    const syncVisibility = () => {
+        if (playerTab.closed) {
+            finishPlaytime();
+        } else if (playerTab.document.visibilityState === "hidden") {
+            accrueActiveTime();
+            activeSince = null;
+            persistPlaytime(false);
+            lastCheckpoint = Date.now();
+        } else if (activeSince === null && elapsed < MAX_PLAYTIME_SESSION_MS) {
+            activeSince = Date.now();
+        }
+    };
+    const timerInterval = setInterval(() => {
+        if (playerTab.closed) {
+            finishPlaytime();
+            return;
+        }
+        syncVisibility();
+        if (activeSince !== null) accrueActiveTime();
+        if (Date.now() - lastCheckpoint >= 10000) {
+            persistPlaytime(false);
+            lastCheckpoint = Date.now();
+        }
+    }, 1000);
+    playerTab.document.addEventListener("visibilitychange", syncVisibility);
+    playerTab.addEventListener("pagehide", finishPlaytime, { once: true });
+    window.addEventListener("pagehide", finishPlaytime, { once: true });
+    persistPlaytime(false);
+
+    recordPlay(game, viaRandom);
+    track("play_game", { game_name: gameName, game_category: gameCategory });
+    return true;
+}
+
 function launchGame(game, viaRandom = false) {
     openGamePlayer(game, viaRandom);
 }
@@ -5139,6 +5608,711 @@ categoryToggle.addEventListener("click", () => {
     categoryToggle.setAttribute("aria-expanded", String(expanded));
 });
 
+/* ====================== Collections, activity, challenges & events ====================== */
+const COLLECTIONS_LOCAL_KEY = "anderdingus-player-collections-v1";
+const ACTIVITY_PAGE_SIZE = 10;
+const SEASONAL_EVENT_LIMIT = 30;
+let activeEventsCache = [];
+
+function readGuestCollections() {
+    try {
+        const rows = JSON.parse(localStorage.getItem(COLLECTIONS_LOCAL_KEY) || "[]");
+        return Array.isArray(rows) ? rows.slice(0, 30) : [];
+    } catch { return []; }
+}
+
+function writeGuestCollections(rows) {
+    localStorage.setItem(COLLECTIONS_LOCAL_KEY, JSON.stringify(rows.slice(0, 30)));
+}
+
+function appCollectionLink(id) {
+    const url = new URL(window.location.href);
+    url.searchParams.set("collection", id);
+    url.hash = "";
+    return url.href;
+}
+
+async function shareCollection(id) {
+    const link = appCollectionLink(id);
+    try {
+        if (navigator.share) await navigator.share({ title: "Anderdingus game collection", url: link });
+        else if (navigator.clipboard?.writeText) {
+            await navigator.clipboard.writeText(link);
+            toast("Collection link copied.");
+        } else {
+            window.prompt("Copy this collection link:", link);
+        }
+    } catch (error) {
+        if (error?.name !== "AbortError") toast("Could not share this collection.");
+    }
+}
+
+function collectionCard(record, editable, onChange) {
+    const games = Array.isArray(record.games) ? record.games.slice(0, 100) : [];
+    const title = h("h3", { textContent: String(record.name || "Game collection").slice(0, 50) });
+    const description = h("p", { class: "muted", textContent: String(record.description || "No description.").slice(0, 220) });
+    const visibility = h("span", { class: "collection-meta", textContent: record.visibility === "public" ? "🌐 Public" : "🔒 Private" });
+    const gameList = h("div", { class: "collection-game-list" });
+    if (editable) {
+        let selectedGame = null;
+        const picker = h("input", { type: "search", maxLength: 100, placeholder: "Search for a game…", "aria-label": `Search games to add to ${record.name}` });
+        const suggestions = h("div", { class: "collection-suggestions", role: "list" });
+        picker.addEventListener("input", () => {
+            selectedGame = null;
+            const term = picker.value.trim().toLocaleLowerCase();
+            const matches = term.length < 2 ? [] : allGames.filter(game => String(game.name || "").toLocaleLowerCase().includes(term)).slice(0, 8);
+            suggestions.replaceChildren(...matches.map(game => btn(`${icons[game.category] || "🎮"} ${String(game.name).slice(0, 80)}`, () => {
+                selectedGame = game;
+                picker.value = game.name;
+                suggestions.replaceChildren();
+            }, "action small ghost")));
+        });
+        const addButton = btn("＋ Add", async () => {
+            const game = selectedGame;
+            if (!game) { toast("Search for and select a game first."); return; }
+            if (games.length >= 100) { toast("A collection can contain up to 100 games."); return; }
+            if (games.some(item => item.k === gameKey(game))) {
+                toast("That game is already in this collection.");
+                return;
+            }
+            await onChange({ ...record, games: [...games, { k: gameKey(game), n: String(game.name).slice(0, 80) }] });
+        }, "action small");
+        gameList.append(h("div", { class: "collection-game-row" }, picker, addButton), suggestions);
+    }
+    const entries = games.map((entry, index) => {
+        const game = allGames.find(item => gameKey(item) === entry.k);
+        const label = h("span", { class: "grow", textContent: `${icons[game?.category] || "🎮"} ${String(entry.n || game?.name || "Unavailable game").slice(0, 80)}` });
+        const actions = editable ? h("div", { class: "row-btns", style: "margin:0" },
+            game ? btn("Play", () => launchGame(game), "action small") : null,
+            btn("↑", () => {
+                if (!index) return;
+                const next = [...games]; [next[index - 1], next[index]] = [next[index], next[index - 1]];
+                onChange({ ...record, games: next });
+            }, "action small ghost"),
+            btn("↓", () => {
+                if (index >= games.length - 1) return;
+                const next = [...games]; [next[index + 1], next[index]] = [next[index], next[index + 1]];
+                onChange({ ...record, games: next });
+            }, "action small ghost"),
+            btn("Remove", () => onChange({ ...record, games: games.filter((_, n) => n !== index) }), "action small danger"))
+            : game ? btn("Play", () => launchGame(game), "action small") : null;
+        return h("div", { class: "collection-game-row" }, label, actions);
+    });
+    if (entries.length) gameList.append(...entries);
+    else gameList.append(h("p", { class: "muted", textContent: "No games yet. Add a few favorites to get started." }));
+
+    const actions = [];
+    if (editable) actions.push(btn(record.visibility === "public" ? "Make private" : "Make public", () => {
+        if (record.ownerUid === "guest") {
+            toast("Sign in to publish a collection for other players.");
+            return;
+        }
+        onChange({ ...record, visibility: record.visibility === "public" ? "private" : "public" });
+    }, "action small ghost"));
+    if (record.visibility === "public" && record.ownerUid !== "guest") actions.push(btn("Share", () => shareCollection(record.id), "action small ghost"));
+    else if (record.ownerUid === "guest") actions.push(btn("Sign in to share", () => openAuth("login"), "action small ghost"));
+    if (editable) actions.push(btn("Delete", async () => {
+        if (!confirm(`Delete the collection “${record.name}”?`)) return;
+        await onChange(null);
+    }, "action small danger"));
+    else {
+        actions.push(btn("Open", () => openSharedCollection(record.id), "action small"));
+        actions.push(btn("Share", () => shareCollection(record.id), "action small ghost"));
+    }
+    return h("article", { class: "collection-card" },
+        h("div", { class: "collection-card-head" }, h("div", {}, title, description), visibility),
+        h("div", { class: "collection-meta", textContent: `${games.length} game${games.length === 1 ? "" : "s"}` }),
+        gameList,
+        h("div", { class: "row-btns" }, actions));
+}
+
+async function openCustomCollections() {
+    const message = h("p", { class: "muted", textContent: "Loading your collections…" });
+    const owned = h("div", { class: "collection-grid" });
+    const publicRows = h("div", { class: "collection-grid" });
+    const error = h("p", { class: "err", role: "alert" });
+    const name = h("input", { required: true, minLength: 2, maxLength: 50, placeholder: "Collection name" });
+    const description = h("textarea", { maxLength: 220, placeholder: "A short description (optional)" });
+    const visibility = h("select", {},
+        h("option", { value: "private", textContent: "Private · only you can see it" }),
+        h("option", { value: "public", textContent: "Public · shareable with players", disabled: !currentUser }));
+    let rows = [];
+    let publicItems = [];
+
+    const save = async (before, after) => {
+        try {
+            if (currentUser) {
+                if (after) await updateDoc(doc(db, "collections", before.id), {
+                    name: after.name, description: after.description, visibility: after.visibility,
+                    games: after.games, updatedAt: serverTimestamp()
+                });
+                else await deleteDoc(doc(db, "collections", before.id));
+            } else {
+                const next = rows.map(item => item.id === before.id ? after : item).filter(Boolean);
+                rows = next;
+                writeGuestCollections(next);
+            }
+            if (after) rows = rows.map(item => item.id === after.id ? after : item);
+            render();
+        } catch (ex) { error.textContent = friendly(ex); }
+    };
+
+    const render = () => {
+        owned.replaceChildren(...(rows.length ? rows.map(item => collectionCard(item, true, next => save(item, next)))
+            : [h("p", { class: "muted", textContent: "No collections yet. Create one and start curating your library." })]));
+        publicRows.replaceChildren(...(publicItems.length ? publicItems.filter(item => item.ownerUid !== currentUser?.uid)
+            .map(item => collectionCard(item, false))
+            : [h("p", { class: "muted", textContent: currentUser ? "No public collections found yet." : "Log in to browse public collections." })]));
+    };
+
+    const createForm = h("form", { class: "form", onsubmit: async event => {
+        event.preventDefault();
+        error.textContent = "";
+        const record = {
+            ownerUid: currentUser?.uid || "guest",
+            name: name.value.trim().slice(0, 50),
+            description: clean(description.value.trim()).slice(0, 220),
+            visibility: currentUser ? visibility.value : "private",
+            games: [],
+            createdAt: Date.now(),
+            updatedAt: Date.now()
+        };
+        if (record.name.length < 2) { error.textContent = "Use a collection name with at least two characters."; return; }
+        try {
+            if (currentUser) {
+                const ref = await addDoc(collection(db, "collections"), { ...record, createdAt: serverTimestamp(), updatedAt: serverTimestamp() });
+                record.id = ref.id;
+                if (record.visibility === "public") await recordSocialActivity("collection", `created the public collection ${record.name}`);
+            } else {
+                record.id = `local-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
+                rows = [...rows, record].slice(-30);
+                writeGuestCollections(rows);
+            }
+            name.value = "";
+            description.value = "";
+            rows = [...rows, record].filter((item, index, list) => list.findIndex(other => other.id === item.id) === index);
+            render();
+            toast("Collection created.");
+        } catch (ex) { error.textContent = friendly(ex); }
+    } }, name, description, visibility, error, h("button", { class: "action", type: "submit", textContent: "Create collection" }));
+
+    openModal(h("h2", { textContent: "📚 Your game collections" }),
+        h("p", { class: "muted", textContent: "Curate, reorder, and share game lists. Guest collections stay in this browser; account collections sync with Firestore." }),
+        createForm, h("section", { class: "group-section" }, h("h3", { textContent: "Your collections" }), message, owned),
+        h("section", { class: "group-section" }, h("h3", { textContent: "🌐 Public collections" }), publicRows));
+
+    try {
+        if (currentUser) {
+            const [mine, shared] = await Promise.all([
+                getDocs(query(collection(db, "collections"), where("ownerUid", "==", currentUser.uid), limit(30))),
+                getDocs(query(collection(db, "collections"), where("visibility", "==", "public"), limit(50)))
+            ]);
+            rows = mine.docs.map(item => ({ id: item.id, ...item.data() }));
+            publicItems = shared.docs.map(item => ({ id: item.id, ...item.data() }));
+        } else {
+            rows = readGuestCollections();
+        }
+        message.remove();
+        render();
+    } catch (ex) {
+        message.textContent = `Collections could not be loaded: ${friendly(ex)}`;
+    }
+}
+
+async function openSharedCollection(id) {
+    if (!id || id.length > 150) return;
+    openModal(h("h2", { textContent: "📚 Shared collection" }), h("p", { class: "muted", textContent: "Loading collection…" }));
+    const token = modalToken;
+    try {
+        const snap = await getDoc(doc(db, "collections", id));
+        if (token !== modalToken) return;
+        if (!snap.exists() || snap.data().visibility !== "public" && snap.data().ownerUid !== currentUser?.uid) {
+            openModal(h("h2", { textContent: "Collection unavailable" }), h("p", { class: "muted", textContent: "This collection is private, missing, or no longer shared." }));
+            return;
+        }
+        const record = { id: snap.id, ...snap.data() };
+        openModal(h("h2", { textContent: `📚 ${String(record.name || "Shared collection").slice(0, 50)}` }),
+            h("p", { class: "muted", textContent: String(record.description || "No description.").slice(0, 220) }),
+            collectionCard(record, false), btn("← Collections", openCustomCollections, "action small ghost"));
+    } catch (ex) {
+        if (token === modalToken) openModal(h("h2", { textContent: "Collection unavailable" }), h("p", { class: "err", textContent: friendly(ex) }));
+    }
+}
+
+function openGameDetails(game) {
+    if (!game) return;
+    const cover = h("div", { class: "game-detail-cover", textContent: icons[game.category] || "🎮" });
+    const imageURL = thumbURL(game);
+    if (imageURL) {
+        const image = h("img", { alt: `${game.name} artwork`, loading: "lazy" });
+        image.addEventListener("load", () => cover.replaceChildren(image));
+        image.src = imageURL;
+    }
+    const metadata = [
+        h("span", { class: "badge", textContent: game.category || "Other" }),
+        h("span", { class: "muted", textContent: `Source: ${String(game.repoName || (game.repoId ? game.repoId : "Built-in catalog")).slice(0, 80)}` })
+    ];
+    if (game.developer || game.dev) metadata.push(h("span", { class: "muted", textContent: `Developer: ${String(game.developer || game.dev).slice(0, 80)}` }));
+    const description = typeof game.description === "string" && game.description.trim()
+        ? game.description.trim().slice(0, 1000)
+        : typeof game.desc === "string" && game.desc.trim() ? game.desc.trim().slice(0, 1000) : "No description is provided by this game repository.";
+    const favorite = btn(favorites.has(gameKey(game)) ? "⭐ Favorited" : "☆ Favorite", () => {
+        toggleFavorite(gameKey(game));
+        favorite.textContent = favorites.has(gameKey(game)) ? "⭐ Favorited" : "☆ Favorite";
+    }, "action small ghost");
+    const related = allGames.filter(item => item !== game && item.category === game.category).slice(0, 5);
+    openModal(h("h2", { textContent: String(game.name || "Browser game").slice(0, 100) }),
+        cover, h("div", { class: "game-detail-meta" }, metadata),
+        h("p", { class: "game-detail-description", textContent: description }),
+        h("div", { class: "row-btns" }, btn("▶ Play", () => launchGame(game), "action"), favorite),
+        related.length ? h("section", { class: "group-section" }, h("h3", { textContent: "More in this category" }), h("div", { class: "dashboard-shelf" }, related.map(item => dashboardGameCard(item)))) : null
+    );
+}
+
+function challengeDeadline(value) {
+    const date = value?.toDate?.() || (value instanceof Date ? value : null);
+    return date ? date.toLocaleString() : "No deadline";
+}
+
+function challengeNotification(toUid, challengeId, game, body) {
+    if (!toUid || !currentUser || !profile) return Promise.resolve();
+    return addDoc(collection(db, "users", toUid, "notifications"), {
+        type: "challenge", actorUid: currentUser.uid, actorName: String(profile.username || "Player").slice(0, 40),
+        body: String(body).slice(0, 180), gameKey: String(game?.key || "").slice(0, 180),
+        gameName: String(game?.name || "").slice(0, 100), challengeId: String(challengeId).slice(0, 128),
+        createdAt: serverTimestamp(), read: false
+    });
+}
+
+async function loadMyChallenges(uid = currentUser?.uid) {
+    if (!uid) return [];
+    const [created, received] = await Promise.all([
+        getDocs(query(collection(db, "challenges"), where("creatorUid", "==", uid), limit(25))),
+        getDocs(query(collection(db, "challenges"), where("recipientUid", "==", uid), limit(25)))
+    ]);
+    const byId = new Map([...created.docs, ...received.docs].map(item => [item.id, { id: item.id, ...item.data() }]));
+    return [...byId.values()].sort((a, b) => {
+        const dateOf = item => item.createdAt?.toMillis?.() || 0;
+        return dateOf(b) - dateOf(a);
+    });
+}
+
+function renderChallengeCard(challenge, refresh) {
+    const uid = currentUser.uid;
+    const participant = [challenge.creatorUid, challenge.recipientUid].includes(uid);
+    const game = allGames.find(item => gameKey(item) === challenge.gameKey);
+    const ownValue = Number(challenge.kind === "score" ? challenge.scores?.[uid] : challenge.progress?.[uid]) || 0;
+    const otherUid = uid === challenge.creatorUid ? challenge.recipientUid : challenge.creatorUid;
+    const otherValue = Number(challenge.kind === "score" ? challenge.scores?.[otherUid] : challenge.progress?.[otherUid]) || 0;
+    const deadlineMs = challenge.deadlineAt?.toMillis?.() || 0;
+    const deadlinePassed = deadlineMs > 0 && Date.now() > deadlineMs;
+    const goal = Number(challenge.goal) || 1;
+    const scoreMode = challenge.kind === "score";
+    const completed = challenge.status === "completed" || (!scoreMode && (ownValue >= goal || otherValue >= goal));
+    const status = challenge.status === "pending" && deadlinePassed ? "Expired" : challenge.status === "pending" ? "Waiting for your friend" : challenge.status === "rejected" ? "Declined" : challenge.status === "expired" ? "Expired" : completed ? "Completed · self-reported" : challenge.status === "accepted" ? "In progress" : challenge.status;
+    const card = h("article", { class: "challenge-card" },
+        h("div", { class: "challenge-head" },
+            h("div", {}, h("h3", { textContent: `${scoreMode ? "🏁" : "⚔️"} ${String(challenge.gameName || "Game challenge").slice(0, 80)}` }),
+                h("p", { class: "muted", textContent: `${challenge.creatorName || "Player"} challenged ${challenge.recipientName || "a friend"} · ${challengeDeadline(challenge.deadlineAt)}` })),
+            h("span", { class: "badge", textContent: status })),
+        h("p", { textContent: scoreMode ? `Your score: ${ownValue} · opponent: ${otherValue}. Scores are manually entered and not verified.` : `${String(challenge.goalText || "Play the game").slice(0, 120)} · ${ownValue}/${goal} your progress, ${otherValue}/${goal} opponent` }));
+
+    const controls = [];
+    if (game) controls.push(btn("▶ Play game", () => launchGame(game), "action small"));
+    if (challenge.status === "pending" && uid === challenge.recipientUid && !deadlinePassed) {
+        controls.push(btn("Accept", async () => {
+            try {
+                await updateDoc(doc(db, "challenges", challenge.id), { status: "accepted", updatedAt: serverTimestamp() });
+                await challengeNotification(challenge.creatorUid, challenge.id, { key: challenge.gameKey, name: challenge.gameName }, "accepted your game challenge").catch(() => {});
+                await refresh();
+            } catch (ex) { toast(friendly(ex)); }
+        }, "action small"));
+        controls.push(btn("Decline", async () => {
+            try {
+                await updateDoc(doc(db, "challenges", challenge.id), { status: "rejected", updatedAt: serverTimestamp() });
+                await challengeNotification(challenge.creatorUid, challenge.id, { key: challenge.gameKey, name: challenge.gameName }, "declined your game challenge").catch(() => {});
+                await refresh();
+            } catch (ex) { toast(friendly(ex)); }
+        }, "action small ghost"));
+    }
+    if (participant && challenge.status === "accepted" && !completed && !deadlinePassed) {
+        const value = h("input", { type: "number", min: "0", max: "1000000", step: "1", value: String(ownValue), "aria-label": scoreMode ? "Your manually entered score" : "Your challenge progress" });
+        controls.push(value, btn(scoreMode ? "Submit score" : "Update progress", async () => {
+            const next = Math.max(ownValue, Math.min(1000000, Math.floor(Number(value.value) || 0)));
+            const change = scoreMode ? { scores: { ...(challenge.scores || {}), [uid]: next } }
+                : { progress: { ...(challenge.progress || {}), [uid]: Math.min(goal, next) } };
+            if (!scoreMode && next >= goal) change.status = "completed";
+            change.updatedAt = serverTimestamp();
+            try {
+                await updateDoc(doc(db, "challenges", challenge.id), change);
+                if (change.status === "completed") {
+                    await challengeNotification(otherUid, challenge.id, { key: challenge.gameKey, name: challenge.gameName }, "completed the challenge").catch(() => {});
+                    await recordSocialActivity("challenge", `completed the challenge for ${challenge.gameName}`, game);
+                }
+                await refresh();
+            } catch (ex) { toast(friendly(ex)); }
+        }, "action small"));
+    }
+    if (participant && deadlinePassed && ["pending", "accepted"].includes(challenge.status)) {
+        controls.push(btn(scoreMode ? "Close score challenge" : "Mark expired", async () => {
+            const nextStatus = scoreMode && challenge.status === "accepted" ? "completed" : "expired";
+            try {
+                await updateDoc(doc(db, "challenges", challenge.id), { status: nextStatus, updatedAt: serverTimestamp() });
+                await challengeNotification(otherUid, challenge.id, { key: challenge.gameKey, name: challenge.gameName }, scoreMode ? "closed the score challenge; scores are self-reported" : "marked the challenge expired").catch(() => {});
+                if (nextStatus === "completed") await recordSocialActivity("challenge", `closed the score challenge for ${challenge.gameName}`, game);
+                await refresh();
+            } catch (ex) { toast(friendly(ex)); }
+        }, "action small ghost"));
+        card.append(h("p", { class: "muted", textContent: "Deadline passed. No further progress or scores can be entered." }));
+    }
+    if (controls.length) card.append(h("div", { class: "row-btns" }, controls));
+    return card;
+}
+
+async function openChallenges() {
+    if (!currentUser || !profile) { openAuth("login"); return; }
+    await loadProfiles(friends.map(friend => friend.uid));
+    const list = h("div", { class: "challenge-list" });
+    const error = h("p", { class: "err", role: "alert" });
+    const friendSelect = h("select", { required: true, "aria-label": "Choose a friend" },
+        h("option", { value: "", textContent: "Choose a friend…" }),
+        friends.filter(friend => !(profile.blocked || []).includes(friend.uid)).map(friend => h("option", {
+            value: friend.uid,
+            textContent: profCache.get(friend.uid)?.data?.username || friend.uid.slice(0, 12)
+        })));
+    const gameSelect = h("select", { required: true, "aria-label": "Choose a game" },
+        h("option", { value: "", textContent: "Choose a game…" }),
+        allGames.map(game => h("option", { value: gameKey(game), textContent: `${game.name} · ${game.category || "Other"}` })));
+    const kind = h("select", {},
+        h("option", { value: "play", textContent: "Play the game / reach a goal" }),
+        h("option", { value: "score", textContent: "Highest manual score wins" }));
+    const goal = h("input", { type: "number", min: "1", max: "1000000", value: "1", "aria-label": "Progress goal" });
+    const goalText = h("input", { maxLength: 120, placeholder: "Goal (e.g. finish level 3)" });
+    const deadline = h("input", { type: "date", required: true, "aria-label": "Challenge deadline" });
+    const end = new Date(); end.setDate(end.getDate() + 7); deadline.value = dayStr(end); deadline.min = dayStr();
+
+    const form = h("form", { class: "form", onsubmit: async event => {
+        event.preventDefault(); error.textContent = "";
+        const recipientUid = friendSelect.value;
+        const game = allGames.find(item => gameKey(item) === gameSelect.value);
+        if (!recipientUid || !game) { error.textContent = "Choose a friend and a game."; return; }
+        const friendProfile = profCache.get(recipientUid)?.data;
+        const challengeRef = doc(collection(db, "challenges"));
+        const requestedGoal = kind.value === "score" ? 0 : Math.max(1, Math.min(1000000, Math.floor(Number(goal.value) || 1)));
+        const requestedDeadline = new Date(`${deadline.value}T23:59:59`);
+        if (!Number.isFinite(requestedDeadline.getTime()) || requestedDeadline <= new Date()) { error.textContent = "Choose a future deadline."; return; }
+        try {
+            await setDoc(challengeRef, {
+                creatorUid: currentUser.uid, recipientUid,
+                creatorName: String(profile.username || "Player").slice(0, 20),
+                recipientName: String(friendProfile?.username || "Friend").slice(0, 20),
+                gameKey: gameKey(game), gameName: String(game.name).slice(0, 80),
+                kind: kind.value, goal: requestedGoal,
+                goalText: kind.value === "score" ? "Submit your best score" : String(goalText.value.trim() || "Play the game").slice(0, 120),
+                deadlineAt: requestedDeadline, status: "pending",
+                progress: { [currentUser.uid]: 0, [recipientUid]: 0 },
+                scores: { [currentUser.uid]: 0, [recipientUid]: 0 },
+                createdAt: serverTimestamp(), updatedAt: serverTimestamp()
+            });
+            await challengeNotification(recipientUid, challengeRef.id, { key: gameKey(game), name: game.name }, `challenged you to play ${game.name}`).catch(() => {});
+            await recordSocialActivity("challenge", `challenged ${friendProfile?.username || "a friend"} to play ${game.name}`, game);
+            form.reset(); deadline.value = dayStr(end); kind.dispatchEvent(new Event("change"));
+            await refresh();
+            toast("Challenge sent. Progress and scores are self-reported.");
+        } catch (ex) { error.textContent = friendly(ex); }
+    } }, friendSelect, gameSelect, kind, goal, goalText, deadline, error,
+    h("button", { class: "action", type: "submit", textContent: "Send challenge" }));
+    kind.addEventListener("change", () => { goal.disabled = kind.value === "score"; goalText.disabled = kind.value === "score"; });
+    openModal(h("h2", { textContent: "⚔️ Friend challenges" }),
+        h("p", { class: "muted", textContent: "Challenge a friend to play a game or enter a score. Progress and scores are manual, not verified by external games." }),
+        form, h("section", { class: "group-section" }, h("h3", { textContent: "Challenge history" }), list));
+    async function refresh() {
+        try {
+            const challenges = await loadMyChallenges();
+            if (overlay.hidden) return;
+            list.replaceChildren(...(challenges.length ? challenges.map(item => renderChallengeCard(item, refresh))
+                : [h("p", { class: "muted", textContent: "No challenges yet. Send one to a friend to get started." })]));
+        } catch (ex) { list.replaceChildren(h("p", { class: "err", textContent: friendly(ex) })); }
+    }
+    await refresh();
+    modalRefresh = refresh;
+}
+
+async function recordSocialActivity(type, message, game = null) {
+    if (!currentUser || !profile || profile.activityVisibility === "private") return;
+    try {
+        await addDoc(collection(db, "users", currentUser.uid, "activity"), {
+            ownerUid: currentUser.uid, type: String(type).slice(0, 24),
+            message: String(message).slice(0, 180), gameKey: game ? gameKey(game).slice(0, 180) : "",
+            gameName: String(game?.name || "").slice(0, 80),
+            visibility: profile.activityVisibility === "public" ? "public" : "friends",
+            createdAt: serverTimestamp()
+        });
+    } catch (error) { console.warn("Could not save activity item:", error); }
+}
+
+function activityTime(item) {
+    return item.createdAt?.toDate?.().toLocaleString?.() || "Just now";
+}
+
+async function openSocialFeed() {
+    if (!currentUser || !profile) { openAuth("login"); return; }
+    const list = h("div", { class: "activity-feed" });
+    const status = h("p", { class: "muted", textContent: "Loading recent friend activity…" });
+    const loadMore = btn("Load more activity", () => { visibleCount += ACTIVITY_PAGE_SIZE; render(); }, "action small ghost");
+    let items = [];
+    let visibleCount = ACTIVITY_PAGE_SIZE;
+    const render = () => {
+        const shown = items.slice(0, visibleCount);
+        list.replaceChildren(...(shown.length ? shown.map(item => {
+            const game = allGames.find(entry => gameKey(entry) === item.gameKey);
+            const reactions = ["❤️", "🔥", "👏"].map(emoji => btn(emoji, async () => {
+                if (!currentUser) { openAuth("login"); return; }
+                const reactionRef = doc(db, "users", item.ownerUid, "activity", item.id, "reactions", currentUser.uid);
+                try {
+                    const previous = await getDoc(reactionRef);
+                    if (previous.exists() && previous.data().emoji === emoji) await deleteDoc(reactionRef);
+                    else await setDoc(reactionRef, { uid: currentUser.uid, emoji, createdAt: serverTimestamp() });
+                    toast("Reaction saved.");
+                } catch (ex) { toast(friendly(ex)); }
+            }, "action small ghost"));
+            return h("article", { class: "activity-card" },
+                h("span", { class: "activity-avatar", textContent: item.avatar || "🎮", "aria-hidden": "true" }),
+                h("div", { class: "activity-content" },
+                    h("b", { textContent: item.username || "Friend" }),
+                    h("p", { textContent: String(item.message || "shared an update").slice(0, 180) }),
+                    h("time", { textContent: activityTime(item) }),
+                    game ? h("div", { class: "row-btns" }, btn("▶ Play", () => launchGame(game), "action small")) : null,
+                    h("div", { class: "row-btns" }, reactions)));
+        }) : [h("p", { class: "muted", textContent: "No recent friend activity yet. Playing a game or completing a challenge will add updates when activity sharing is enabled." })]));
+        loadMore.hidden = visibleCount >= items.length;
+    };
+    openModal(h("h2", { textContent: "📰 Friends activity" }),
+        h("p", { class: "muted", textContent: "Recent activity from up to five friends is shown here. Each player can disable sharing in profile settings. Reactions are lightweight and removable." }),
+        status, list, loadMore);
+    try {
+        const visibleFriends = friends.filter(friend => !(profile.blocked || []).includes(friend.uid)
+            && !(profCache.get(friend.uid)?.data?.blocked || []).includes(currentUser.uid)
+            && profCache.get(friend.uid)?.data?.profileVisibility !== "private").slice(0, 5);
+        const results = await Promise.all(visibleFriends.map(async friend => {
+            const snap = await getDocs(query(collection(db, "users", friend.uid, "activity"), orderBy("createdAt", "desc"), limit(10)));
+            const data = profCache.get(friend.uid)?.data || {};
+            return snap.docs.map(item => ({ id: item.id, ...item.data(), username: data.username || "Friend", avatar: data.avatar || "🎮" }));
+        }));
+        items = results.flat().sort((a, b) => (b.createdAt?.toMillis?.() || 0) - (a.createdAt?.toMillis?.() || 0));
+        status.remove(); render();
+    } catch (ex) { status.textContent = `Activity feed unavailable: ${friendly(ex)}`; }
+}
+
+function eventDateValue(value) {
+    return value?.toDate?.() || (value instanceof Date ? value : value ? new Date(value) : null);
+}
+
+async function loadActiveEventsCache() {
+    if (!currentUser) { activeEventsCache = []; return; }
+    try {
+        const snap = await getDocs(query(collection(db, "events"), limit(SEASONAL_EVENT_LIMIT)));
+        activeEventsCache = snap.docs.map(item => ({ id: item.id, ...item.data() }))
+            .filter(event => event.active && eventDateValue(event.startsAt) <= new Date() && eventDateValue(event.endsAt) > new Date());
+    } catch (error) { console.warn("Event list unavailable:", error); }
+}
+
+function updateEventProgressOnPlay() {
+    if (!currentUser || !activeEventsCache.length) return;
+    activeEventsCache.forEach(event => {
+        const ref = doc(db, "users", currentUser.uid, "eventProgress", event.id);
+        setDoc(ref, {
+            uid: currentUser.uid, eventId: event.id, plays: increment(1),
+            updatedAt: serverTimestamp()
+        }, { merge: true }).catch(error => console.warn("Event progress was not saved:", error));
+    });
+}
+
+async function claimEventReward(event, progress) {
+    if (!currentUser || !profile) { openAuth("login"); return; }
+    const userRef = doc(db, "users", currentUser.uid);
+    const eventRef = doc(db, "events", event.id);
+    const progressRef = doc(db, "users", currentUser.uid, "eventProgress", event.id);
+    try {
+        await runTransaction(db, async tx => {
+            const [latestEvent, latestProgress, user] = await Promise.all([tx.get(eventRef), tx.get(progressRef), tx.get(userRef)]);
+            if (!latestEvent.exists() || !latestProgress.exists() || !user.exists()) throw new Error("Event progress is unavailable.");
+            const data = latestEvent.data();
+            const progressData = latestProgress.data();
+            const rewardItemId = String(data.rewardItemId || "");
+            const rewardItem = rewardItemId ? cosmeticById(rewardItemId) : null;
+            if (rewardItemId && !rewardItem?.rewardOnly) throw new Error("This event has an invalid cosmetic reward.");
+            const now = Date.now();
+            if (!data.active || eventDateValue(data.startsAt)?.getTime() > now || eventDateValue(data.endsAt)?.getTime() <= now) throw new Error("This event is not currently active.");
+            if (progressData.claimed) throw new Error("This event reward was already claimed.");
+            if ((Number(progressData.plays) || 0) < (Number(data.goal) || 1)) throw new Error("Complete the event goal first.");
+            const rewardItemRef = rewardItemId ? doc(db, "users", currentUser.uid, "inventory", rewardItemId) : null;
+            const ownedReward = rewardItemRef ? await tx.get(rewardItemRef) : null;
+            const reward = Math.max(0, Math.min(500, Number(data.rewardCoins) || 0));
+            const userUpdate = { coins: (Number(user.data().coins) || 0) + reward };
+            if (rewardItemId) userUpdate.cosmeticsOwned = arrayUnion(rewardItemId);
+            tx.update(userRef, userUpdate);
+            if (rewardItemRef && !ownedReward.exists()) {
+                tx.set(rewardItemRef, { itemId: rewardItemId, eventId: event.id, purchasedAt: serverTimestamp() });
+            }
+            tx.update(progressRef, { claimed: true, updatedAt: serverTimestamp() });
+        });
+        const rewardItem = cosmeticById(event.rewardItemId);
+        toast(`Event reward claimed: +${Number(event.rewardCoins) || 0} coins${rewardItem ? ` and ${rewardItem.name}` : ""}.`);
+        openSeasonalEvents();
+    } catch (ex) { toast(friendly(ex)); }
+}
+
+async function openSeasonalEvents() {
+    const list = h("div", { class: "event-grid" });
+    const error = h("p", { class: "err", role: "alert" });
+    const title = h("input", { required: true, maxLength: 60, placeholder: "Event name" });
+    const description = h("textarea", { required: true, maxLength: 240, placeholder: "Event description" });
+    const starts = h("input", { type: "datetime-local", required: true, "aria-label": "Event start time" });
+    const ends = h("input", { type: "datetime-local", required: true, "aria-label": "Event end time" });
+    const goal = h("input", { type: "number", min: "1", max: "500", value: "5", required: true, "aria-label": "Game launches required" });
+    const reward = h("input", { type: "number", min: "0", max: "500", value: "50", required: true, "aria-label": "Coin reward" });
+    const rewardItem = h("select", { "aria-label": "Event cosmetic reward" },
+        h("option", { value: "", textContent: "No exclusive cosmetic" }),
+        ...COSMETIC_CATALOG.filter(item => item.rewardOnly).map(item => h("option", { value: item.id, textContent: `${item.icon} ${item.name}` })));
+    const adminForm = isAdmin ? h("form", { class: "form", onsubmit: async event => {
+        event.preventDefault(); error.textContent = "";
+        const startDate = new Date(starts.value), endDate = new Date(ends.value);
+        const plays = Math.max(1, Math.min(500, Math.floor(Number(goal.value) || 1)));
+        const coins = Math.max(0, Math.min(500, Math.floor(Number(reward.value) || 0)));
+        if (!Number.isFinite(startDate.getTime()) || !Number.isFinite(endDate.getTime()) || endDate <= startDate) {
+            error.textContent = "Choose a valid start and end time."; return;
+        }
+        try {
+            await addDoc(collection(db, "events"), {
+                title: clean(title.value.trim()).slice(0, 60), description: clean(description.value.trim()).slice(0, 240),
+                startsAt: startDate, endsAt: endDate, goal: plays, rewardCoins: coins, rewardItemId: rewardItem.value,
+                active: true, createdBy: currentUser.uid, createdAt: serverTimestamp()
+            });
+            title.value = ""; description.value = "";
+            await loadActiveEventsCache(); await openSeasonalEvents();
+        } catch (ex) { error.textContent = friendly(ex); }
+    } }, h("h3", { textContent: "🛡️ Schedule an event" }), title, description, starts, ends, goal, reward, rewardItem, error,
+        h("button", { class: "action", type: "submit", textContent: "Create event" })) : null;
+
+    openModal(h("h2", { textContent: "🎉 Seasonal events" }),
+        h("p", { class: "muted", textContent: "Dates and goals come from Firestore event records, not hardcoded calendar logic. Play counts and rewards are client-reported and are not cheat-proof without a trusted backend." }),
+        adminForm, list);
+    try {
+        const snap = await getDocs(query(collection(db, "events"), limit(SEASONAL_EVENT_LIMIT)));
+        const events = snap.docs.map(item => ({ id: item.id, ...item.data() }))
+            .sort((a, b) => (eventDateValue(a.startsAt)?.getTime() || 0) - (eventDateValue(b.startsAt)?.getTime() || 0));
+        activeEventsCache = events.filter(event => event.active
+            && eventDateValue(event.startsAt) <= new Date()
+            && eventDateValue(event.endsAt) > new Date());
+        const progresses = currentUser ? await Promise.all(events.map(async event => {
+            try { const p = await getDoc(doc(db, "users", currentUser.uid, "eventProgress", event.id)); return [event.id, p.exists() ? p.data() : { plays: 0, claimed: false }]; }
+            catch { return [event.id, { plays: 0, claimed: false }]; }
+        })) : [];
+        const progressById = new Map(progresses);
+        const now = Date.now();
+        list.replaceChildren(...(events.length ? events.map(event => {
+            const start = eventDateValue(event.startsAt), end = eventDateValue(event.endsAt);
+            const live = !!event.active && start?.getTime() <= now && end?.getTime() > now;
+            const state = live ? "Live now" : !event.active ? "Inactive" : start?.getTime() > now ? "Upcoming" : "Ended";
+            const p = progressById.get(event.id) || { plays: 0, claimed: false };
+            const count = Math.min(Number(event.goal) || 1, Number(p.plays) || 0);
+            const card = h("article", { class: "event-card" },
+                h("span", { class: "badge", textContent: state }),
+                h("h3", { textContent: String(event.title || "Community event").slice(0, 60) }),
+                h("p", { textContent: String(event.description || "").slice(0, 240) }),
+                h("p", { class: "muted", textContent: `${start?.toLocaleString?.() || "Start TBD"} – ${end?.toLocaleString?.() || "End TBD"}` }),
+                h("div", { class: "progress" }, h("div", { style: `width:${Math.min(100, count / Math.max(1, Number(event.goal) || 1) * 100)}%` })),
+                h("p", { class: "muted", textContent: `${count}/${Number(event.goal) || 1} game launches · reward ${Number(event.rewardCoins) || 0} coins${cosmeticById(event.rewardItemId)?.name ? ` + ${cosmeticById(event.rewardItemId).name}` : ""}${p.claimed ? " · claimed" : ""}` }));
+            if (currentUser && live && !p.claimed && count >= (Number(event.goal) || 1)) card.append(btn("Claim event reward", () => claimEventReward(event, p), "action small"));
+            if (isAdmin) card.append(btn(event.active ? "Deactivate" : "Activate", async () => {
+                try { await updateDoc(doc(db, "events", event.id), { active: !event.active, updatedAt: serverTimestamp() }); await openSeasonalEvents(); }
+                catch (ex) { toast(friendly(ex)); }
+            }, "action small ghost"));
+            return card;
+        }) : [h("p", { class: "muted", textContent: "No seasonal events have been scheduled. Administrators can publish one here or add an event document in Firestore." })]));
+    } catch (ex) { list.replaceChildren(h("p", { class: "err", textContent: friendly(ex) })); }
+}
+
+async function openAdvancedStats() {
+    const p = profile || {};
+    const playtime = getPlaytimeData();
+    const stats = getStats(p);
+    const topGames = [...playtime.games.entries()].sort((a, b) => b[1].durationMs - a[1].durationMs).slice(0, 8);
+    const favoriteCats = Object.entries(p.catPlays || {}).sort((a, b) => (Number(b[1]) || 0) - (Number(a[1]) || 0)).slice(0, 5);
+    const recent = getRecent().slice(0, 8);
+    const statGrid = h("div", { class: "stats-grid" },
+        h("article", { class: "stat-tile" }, h("strong", { textContent: String(Number(p.gamesPlayed) || recent.length) }), h("span", { textContent: "Games played · client reported" })),
+        h("article", { class: "stat-tile" }, h("strong", { textContent: formatPlaytime(playtime.totalMs) }), h("span", { textContent: "Estimated playtime · this browser" })),
+        h("article", { class: "stat-tile" }, h("strong", { textContent: `Lv. ${stats.level}` }), h("span", { textContent: `${stats.into}/100 XP to next level` })),
+        h("article", { class: "stat-tile" }, h("strong", { textContent: `${liveStreak(p)} / ${Number(p.bestStreak) || 0}` }), h("span", { textContent: "Current / longest streak" })),
+        h("article", { class: "stat-tile" }, h("strong", { textContent: `${len(p.achievements)}/${ACHIEVEMENTS.length}` }), h("span", { textContent: "Achievements unlocked" })),
+        h("article", { class: "stat-tile" }, h("strong", { textContent: String(len(p.playedIds)) }), h("span", { textContent: "Unique games · client reported" })));
+    const topSection = h("section", { class: "group-section" }, h("h3", { textContent: "⏱️ Most-played by estimated time" }),
+        topGames.length ? h("div", { class: "stats-list" }, topGames.map(([key, game]) => h("div", { class: "item" },
+            h("span", { class: "grow", textContent: `${icons[game.category] || "🎮"} ${game.name}` }),
+            h("b", { textContent: formatPlaytime(game.durationMs) }))))
+            : h("p", { class: "muted", textContent: "No local playtime sessions have been recorded in this browser yet." }));
+    const recentSection = h("section", { class: "group-section" }, h("h3", { textContent: "🕘 Recently played" }),
+        recent.length ? h("div", { class: "dashboard-shelf" }, recent.map(item => {
+            const game = allGames.find(candidate => gameKey(candidate) === item.k);
+            return game ? dashboardGameCard(game) : h("span", { class: "chip", textContent: item.n || "Unavailable game" });
+        })) : h("p", { class: "muted", textContent: "Your recent games will appear here." }));
+    const categories = h("section", { class: "group-section" }, h("h3", { textContent: "🧭 Favorite categories" }),
+        favoriteCats.length ? h("div", { class: "group-category-list" }, favoriteCats.map(([name, count]) => h("span", { class: "chip", textContent: `${icons[name] || "🎮"} ${name} · ${Number(count) || 0}` })))
+            : h("p", { class: "muted", textContent: "Play games in different categories to build this breakdown." }));
+    const challenges = h("section", { class: "group-section" }, h("h3", { textContent: "⚔️ Challenge record" }), h("p", { class: "muted", textContent: "Loading challenge totals…" }));
+    openModal(h("h2", { textContent: "📈 Player statistics" }),
+        h("p", { class: "muted", textContent: "Playtime is estimated from local browser sessions and is not synced or verified server-side. Game counts, XP, and challenge progress are client-reported." }),
+        statGrid, h("div", { class: "stats-grid" }, h("article", { class: "stat-tile" }, h("b", { textContent: "Last 7 days" }), dailyActivityMarkup(playtime))),
+        topSection, recentSection, categories, challenges);
+    if (currentUser) {
+        loadMyChallenges().then(rows => {
+            if (!challenges.isConnected) return;
+            const completed = rows.filter(item => item.status === "completed").length;
+            challenges.replaceChildren(h("h3", { textContent: "⚔️ Challenge record" }),
+                h("p", { class: "muted", textContent: `${rows.length} total challenges · ${completed} marked complete. Manually entered progress and scores are not verified.` }));
+        }).catch(error => challenges.replaceChildren(h("h3", { textContent: "⚔️ Challenge record" }), h("p", { class: "err", textContent: friendly(error) })));
+    } else challenges.replaceChildren(h("h3", { textContent: "⚔️ Challenge record" }), h("p", { class: "muted", textContent: "Log in to view friend challenge history." }));
+}
+
+function navigateApp(view) {
+    document.querySelectorAll(".primary-nav [data-app-view]").forEach(button => {
+        button.classList.toggle("active", button.dataset.appView === view);
+    });
+    const sidebar = document.querySelector(".sidebar");
+    sidebar?.classList.remove("categories-open");
+    document.getElementById("categoryToggle")?.setAttribute("aria-expanded", "false");
+    if (view === "home") {
+        currentCategory = "All"; searchInput.value = ""; sortSel.value = "default"; sortMode = "default";
+        document.querySelectorAll(".category").forEach(button => {
+            const selected = button.dataset.category === "All";
+            button.classList.toggle("active", selected);
+            button.setAttribute("aria-pressed", String(selected));
+        });
+        writeHashState();
+        filterGames();
+        window.scrollTo({ top: 0, behavior: "smooth" });
+    } else if (view === "discover") {
+        document.querySelector("main > header")?.scrollIntoView({ behavior: "smooth", block: "start" });
+        searchInput.focus({ preventScroll: true });
+    } else if (view === "collections") openCustomCollections();
+    else if (view === "activity") openSocialFeed();
+    else if (view === "challenges") openChallenges();
+    else if (view === "events") openSeasonalEvents();
+    else if (view === "stats") openAdvancedStats();
+    else if (view === "community") openGroups();
+    else if (view === "profile") currentUser ? openProfile(currentUser.uid) : openAuth("login");
+}
+
+document.querySelectorAll(".primary-nav [data-app-view]").forEach(button => {
+    button.addEventListener("click", () => navigateApp(button.dataset.appView));
+});
+document.querySelectorAll("[data-dashboard-action]").forEach(button => {
+    button.addEventListener("click", () => button.dataset.dashboardAction === "random"
+        ? document.getElementById("random").click() : navigateApp("discover"));
+});
+
 /* ====================== PWA ====================== */
 if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
     navigator.serviceWorker.register("sw.js").catch(err => console.warn("Service worker not registered:", err));
@@ -5147,7 +6321,10 @@ if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
 renderChatLoggedOut();
 renderDaily();
 renderRecent();
-initialize();
+initialize().then(() => {
+    const sharedCollectionId = new URLSearchParams(window.location.search).get("collection");
+    if (sharedCollectionId) openSharedCollection(sharedCollectionId);
+}).catch(error => console.warn("Application initialization failed:", error));
 </script>
 
 </body>
