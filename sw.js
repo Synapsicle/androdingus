@@ -1,4 +1,4 @@
-const CACHE_NAME = "anderdingus-shell-v1";
+const CACHE_NAME = "anderdingus-shell-v2";
 const APP_SHELL = ["./index.html", "./icon.svg"];
 
 self.addEventListener("install", event => {

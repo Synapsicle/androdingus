@@ -24,10 +24,80 @@ service cloud.firestore {
       return /databases/$(database)/documents/users/$(uid);
     }
 
+    function eventProgressPath(uid, eventId) {
+      return /databases/$(database)/documents/users/$(uid)/eventProgress/$(eventId);
+    }
+
+    function friendsWith(uid, otherUid) {
+      return signedIn()
+        && exists(/databases/$(database)/documents/users/$(uid)/friends/$(otherUid))
+        && exists(/databases/$(database)/documents/users/$(otherUid)/friends/$(uid));
+    }
+
+    function canReadActivity(ownerUid) {
+      let owner = get(userPath(ownerUid)).data;
+      let viewer = get(userPath(request.auth.uid)).data;
+      return signedIn()
+        && request.auth.uid != ownerUid
+        && owner.get('activityVisibility', 'friends') != 'private'
+        && owner.get('profileVisibility', 'public') != 'private'
+        && !(request.auth.uid in owner.get('blocked', []))
+        && !(ownerUid in viewer.get('blocked', []))
+        && (
+          owner.get('activityVisibility', 'friends') == 'public'
+            && owner.get('profileVisibility', 'public') == 'public'
+          || owner.get('activityVisibility', 'friends') == 'friends'
+            && owner.get('profileVisibility', 'public') != 'private'
+            && friendsWith(ownerUid, request.auth.uid)
+        );
+    }
+
+    function validChallengeProgressUpdate() {
+      let challenge = resource.data;
+      let next = request.resource.data;
+      let otherUid = request.auth.uid == challenge.creatorUid ? challenge.recipientUid : challenge.creatorUid;
+      return signedIn()
+        && challenge.status == 'accepted'
+        && request.auth.uid in [challenge.creatorUid, challenge.recipientUid]
+        && next.diff(challenge).affectedKeys().hasOnly(['status', 'progress', 'scores', 'updatedAt'])
+        && next.updatedAt == request.time
+        && (
+          challenge.kind == 'score'
+            && next.progress == challenge.progress
+            && next.scores is map
+            && next.scores.get(otherUid, 0) == challenge.scores.get(otherUid, 0)
+            && next.scores.get(request.auth.uid, 0) is number
+            && next.scores.get(request.auth.uid, 0) >= 0
+            && next.scores.get(request.auth.uid, 0) >= challenge.scores.get(request.auth.uid, 0)
+            && next.scores.get(request.auth.uid, 0) <= 1000000000
+          || challenge.kind == 'play'
+            && next.scores == challenge.scores
+            && next.progress is map
+            && next.progress.get(otherUid, 0) == challenge.progress.get(otherUid, 0)
+            && next.progress.get(request.auth.uid, 0) is number
+            && next.progress.get(request.auth.uid, 0) >= 0
+            && next.progress.get(request.auth.uid, 0) >= challenge.progress.get(request.auth.uid, 0)
+            && next.progress.get(request.auth.uid, 0) <= challenge.goal
+        )
+        && (
+          next.status == challenge.status
+          || next.status == 'completed'
+            && (challenge.kind == 'score' && request.time > challenge.deadlineAt
+              || challenge.kind == 'play' && next.progress.get(request.auth.uid, 0) >= challenge.goal)
+          || next.status == 'expired' && request.time > challenge.deadlineAt
+        )
+        && (
+          request.time <= challenge.deadlineAt
+          || next.status == 'expired' && next.progress == challenge.progress && next.scores == challenge.scores
+          || challenge.kind == 'score' && next.status == 'completed'
+            && next.progress == challenge.progress && next.scores == challenge.scores
+        );
+    }
+
     function validCosmeticId(itemId) {
       return itemId in [
         'bg_nebula', 'bg_pixel', 'bg_sunset', 'frame_ember',
-        'frame_ice', 'frame_prism', 'title_arcade_star', 'title_pixel_pioneer'
+        'frame_ice', 'frame_prism', 'title_arcade_star', 'title_pixel_pioneer', 'event_starlight'
       ];
     }
 
@@ -71,6 +141,7 @@ service cloud.firestore {
         title in ['Casual Gamer', 'Explorer', 'Completionist', 'Arcade Veteran', 'Legendary Player']
         || title == 'Arcade Star' && ownsCosmetic(uid, 'title_arcade_star')
         || title == 'Pixel Pioneer' && ownsCosmetic(uid, 'title_pixel_pioneer')
+        || title == 'Starlight Guardian' && ownsCosmetic(uid, 'event_starlight')
       );
     }
 
@@ -105,7 +176,7 @@ service cloud.firestore {
 
     // Player profiles
     match /users/{uid} {
-      allow read: if signedIn();
+      allow read: if canReadProfile(uid);
 
       allow create: if signedIn()
         && request.auth.uid == uid
@@ -114,6 +185,8 @@ service cloud.firestore {
         && request.resource.data.username.size() <= 20
         && request.resource.data.bio is string
         && request.resource.data.bio.size() <= 160
+        && request.resource.data.get('profileVisibility', 'public') in ['public', 'friends', 'private']
+        && request.resource.data.get('activityVisibility', 'friends') in ['public', 'friends', 'private']
         && request.resource.data.get('coins', 0) == 0
         && request.resource.data.get('cosmeticsOwned', []) == [];
 
@@ -126,6 +199,8 @@ service cloud.firestore {
         && request.resource.data.bio.size() <= 160
         && request.resource.data.avatar is string
         && request.resource.data.avatar.size() <= 8
+        && request.resource.data.get('profileVisibility', 'public') in ['public', 'friends', 'private']
+        && request.resource.data.get('activityVisibility', 'friends') in ['public', 'friends', 'private']
         && request.resource.data.get('pinnedGames', []).size() <= 3
         && request.resource.data.get('pinnedAch', []).size() <= 3
         && request.resource.data.get('recent', []).size() <= 10
@@ -133,7 +208,7 @@ service cloud.firestore {
         && request.resource.data.get('coins', 0) >= 0
         && request.resource.data.get('coins', 0) <= 100000000
         && request.resource.data.get('cosmeticsOwned', []) is list
-        && request.resource.data.get('cosmeticsOwned', []).size() <= 8
+        && request.resource.data.get('cosmeticsOwned', []).size() <= 9
         && validCosmeticEquips(uid, request.resource.data)
         && validProfileTitle(uid, request.resource.data.get('profileTitle', 'Casual Gamer'));
 
@@ -148,16 +223,109 @@ service cloud.firestore {
         allow create: if signedIn()
           && request.auth.uid == uid
           && validCosmeticId(itemId)
-          && request.resource.data.keys().hasOnly(['itemId', 'purchasedAt'])
+          && request.resource.data.keys().hasOnly(['itemId', 'purchasedAt', 'eventId'])
           && request.resource.data.keys().hasAll(['itemId', 'purchasedAt'])
           && request.resource.data.itemId == itemId
           && request.resource.data.purchasedAt == request.time
           && exists(userPath(uid))
-          && getAfter(userPath(uid)).data.get('coins', 0)
-             == get(userPath(uid)).data.get('coins', 0) - cosmeticPrice(itemId)
-          && itemId in getAfter(userPath(uid)).data.get('cosmeticsOwned', []);
+          && itemId in getAfter(userPath(uid)).data.get('cosmeticsOwned', [])
+          && (
+            itemId == 'event_starlight'
+              && request.resource.data.get('eventId', '') is string
+              && request.resource.data.eventId.size() <= 128
+              && exists(/databases/$(database)/documents/events/$(request.resource.data.eventId))
+              && get(/databases/$(database)/documents/events/$(request.resource.data.eventId)).data.get('rewardItemId', '') == itemId
+              && getAfter(eventProgressPath(uid, request.resource.data.eventId)).data.claimed == true
+            || itemId != 'event_starlight'
+              && !('eventId' in request.resource.data)
+              && getAfter(userPath(uid)).data.get('coins', 0)
+                == get(userPath(uid)).data.get('coins', 0) - cosmeticPrice(itemId)
+          );
 
         allow update, delete: if false;
+      }
+
+      match /activity/{activityId} {
+        allow read: if signedIn() && (request.auth.uid == uid || canReadActivity(uid));
+        allow create: if signedIn()
+          && request.auth.uid == uid
+          && request.resource.data.keys().hasOnly(['ownerUid', 'type', 'message', 'gameKey', 'gameName', 'visibility', 'createdAt'])
+          && request.resource.data.keys().hasAll(['ownerUid', 'type', 'message', 'gameKey', 'gameName', 'visibility', 'createdAt'])
+          && request.resource.data.ownerUid == uid
+          && request.resource.data.type in ['play', 'achievement', 'challenge', 'collection']
+          && request.resource.data.message is string
+          && request.resource.data.message.size() <= 180
+          && request.resource.data.gameKey is string
+          && request.resource.data.gameKey.size() <= 180
+          && request.resource.data.gameName is string
+          && request.resource.data.gameName.size() <= 80
+          && request.resource.data.visibility in ['public', 'friends']
+          && request.resource.data.visibility == get(userPath(uid)).data.get('activityVisibility', 'friends')
+          && request.resource.data.createdAt == request.time;
+        allow update: if false;
+        allow delete: if signedIn() && (request.auth.uid == uid || isAdmin());
+
+        match /reactions/{reactorUid} {
+          allow read: if signedIn() && (request.auth.uid == uid || canReadActivity(uid));
+          allow create, update: if signedIn()
+            && request.auth.uid == reactorUid
+            && canReadActivity(uid)
+            && request.resource.data.keys().hasOnly(['uid', 'emoji', 'createdAt'])
+            && request.resource.data.uid == reactorUid
+            && request.resource.data.emoji in ['❤️', '🔥', '👏']
+            && request.resource.data.createdAt == request.time;
+          allow delete: if signedIn() && request.auth.uid == reactorUid;
+        }
+      }
+
+      match /eventProgress/{eventId} {
+        allow read: if signedIn() && request.auth.uid == uid;
+        allow create: if signedIn()
+          && request.auth.uid == uid
+          && exists(/databases/$(database)/documents/events/$(eventId))
+          && get(/databases/$(database)/documents/events/$(eventId)).data.active == true
+          && get(/databases/$(database)/documents/events/$(eventId)).data.startsAt <= request.time
+          && get(/databases/$(database)/documents/events/$(eventId)).data.endsAt > request.time
+          && request.resource.data.keys().hasOnly(['uid', 'eventId', 'plays', 'updatedAt'])
+          && request.resource.data.uid == uid
+          && request.resource.data.eventId == eventId
+          && request.resource.data.plays == 1
+          && request.resource.data.updatedAt == request.time;
+        allow update: if signedIn()
+          && request.auth.uid == uid
+          && exists(/databases/$(database)/documents/events/$(eventId))
+          && get(/databases/$(database)/documents/events/$(eventId)).data.active == true
+          && get(/databases/$(database)/documents/events/$(eventId)).data.startsAt <= request.time
+          && get(/databases/$(database)/documents/events/$(eventId)).data.endsAt > request.time
+          && request.resource.data.uid == uid
+          && request.resource.data.eventId == eventId
+          && request.resource.data.updatedAt == request.time
+          && (
+            request.resource.data.diff(resource.data).affectedKeys().hasOnly(['plays', 'updatedAt'])
+            && request.resource.data.plays == resource.data.plays + 1
+            && request.resource.data.plays <= 100000
+            && request.resource.data.get('claimed', false) == resource.data.get('claimed', false)
+            || request.resource.data.diff(resource.data).affectedKeys().hasOnly(['claimed', 'updatedAt'])
+              && resource.data.get('claimed', false) == false
+              && request.resource.data.claimed == true
+              && get(/databases/$(database)/documents/events/$(eventId)).data.active == true
+              && get(/databases/$(database)/documents/events/$(eventId)).data.startsAt <= request.time
+              && get(/databases/$(database)/documents/events/$(eventId)).data.endsAt > request.time
+              && resource.data.plays >= get(/databases/$(database)/documents/events/$(eventId)).data.goal
+              && getAfter(userPath(uid)).data.get('coins', 0)
+                == get(userPath(uid)).data.get('coins', 0)
+                  + get(/databases/$(database)/documents/events/$(eventId)).data.rewardCoins
+              && (
+                get(/databases/$(database)/documents/events/$(eventId)).data.get('rewardItemId', '') == ''
+                || getAfter(userPath(uid)).data.get('cosmeticsOwned', [])
+                  .hasAny([get(/databases/$(database)/documents/events/$(eventId)).data.rewardItemId])
+                  && (
+                    exists(/databases/$(database)/documents/users/$(uid)/inventory/$(get(/databases/$(database)/documents/events/$(eventId)).data.rewardItemId))
+                    || existsAfter(/databases/$(database)/documents/users/$(uid)/inventory/$(get(/databases/$(database)/documents/events/$(eventId)).data.rewardItemId))
+                  )
+              )
+          );
+        allow delete: if false;
       }
 
       match /friends/{fid} {
@@ -213,14 +381,14 @@ service cloud.firestore {
 
         allow create: if signedIn()
           && request.resource.data.keys().hasOnly([
-            'type', 'actorUid', 'actorName', 'body', 'gameKey', 'gameName', 'commentId', 'createdAt', 'read'
+            'type', 'actorUid', 'actorName', 'body', 'gameKey', 'gameName', 'commentId', 'challengeId', 'createdAt', 'read'
           ])
           && request.resource.data.keys().hasAll(['type', 'actorUid', 'actorName', 'body', 'gameKey', 'gameName', 'createdAt', 'read'])
           && request.resource.data.actorUid == request.auth.uid
           && request.resource.data.actorName == get(/databases/$(database)/documents/users/$(request.auth.uid)).data.username
           && request.resource.data.type in [
             'achievement', 'level_up', 'friend_request', 'friend_accepted', 'message',
-            'game_invite', 'game_invite_opened', 'profile_comment'
+            'game_invite', 'game_invite_opened', 'profile_comment', 'challenge'
           ]
           && request.resource.data.body is string
           && request.resource.data.body.size() <= 180
@@ -257,6 +425,19 @@ service cloud.firestore {
               && request.resource.data.get('commentId', '').size() > 0
               && exists(/databases/$(database)/documents/users/$(uid)/comments/$(request.resource.data.commentId))
               && get(/databases/$(database)/documents/users/$(uid)/comments/$(request.resource.data.commentId)).data.authorUid == request.auth.uid
+            )
+            || (
+              request.resource.data.type == 'challenge'
+              && request.resource.data.get('challengeId', '') is string
+              && request.resource.data.challengeId.size() > 0
+              && exists(/databases/$(database)/documents/challenges/$(request.resource.data.challengeId))
+              && friendsWith(request.auth.uid, uid)
+              && (
+                get(/databases/$(database)/documents/challenges/$(request.resource.data.challengeId)).data.creatorUid == request.auth.uid
+                  && get(/databases/$(database)/documents/challenges/$(request.resource.data.challengeId)).data.recipientUid == uid
+                || get(/databases/$(database)/documents/challenges/$(request.resource.data.challengeId)).data.recipientUid == request.auth.uid
+                  && get(/databases/$(database)/documents/challenges/$(request.resource.data.challengeId)).data.creatorUid == uid
+              )
             )
           );
 
@@ -298,6 +479,167 @@ service cloud.firestore {
 
       allow delete: if signedIn()
         && (resource.data.from == request.auth.uid || resource.data.to == request.auth.uid);
+    }
+
+    // User-curated game collections. Public collections are intentionally readable;
+    // private collections remain owner-only.
+    match /collections/{collectionId} {
+      allow read: if resource.data.visibility == 'public'
+        || signedIn() && resource.data.ownerUid == request.auth.uid;
+
+      allow create: if signedIn()
+        && request.resource.data.keys().hasOnly(['ownerUid', 'name', 'description', 'visibility', 'games', 'createdAt', 'updatedAt'])
+        && request.resource.data.keys().hasAll(['ownerUid', 'name', 'description', 'visibility', 'games', 'createdAt', 'updatedAt'])
+        && request.resource.data.ownerUid == request.auth.uid
+        && request.resource.data.name is string
+        && request.resource.data.name.size() >= 2
+        && request.resource.data.name.size() <= 50
+        && request.resource.data.description is string
+        && request.resource.data.description.size() <= 220
+        && request.resource.data.visibility in ['public', 'private']
+        && request.resource.data.games is list
+        && request.resource.data.games.size() <= 100
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.updatedAt == request.time;
+
+      allow update: if signedIn()
+        && resource.data.ownerUid == request.auth.uid
+        && request.resource.data.ownerUid == resource.data.ownerUid
+        && request.resource.data.createdAt == resource.data.createdAt
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'description', 'visibility', 'games', 'updatedAt'])
+        && request.resource.data.name is string
+        && request.resource.data.name.size() >= 2
+        && request.resource.data.name.size() <= 50
+        && request.resource.data.description is string
+        && request.resource.data.description.size() <= 220
+        && request.resource.data.visibility in ['public', 'private']
+        && request.resource.data.games is list
+        && request.resource.data.games.size() <= 100
+        && request.resource.data.updatedAt == request.time;
+
+      allow delete: if signedIn() && resource.data.ownerUid == request.auth.uid;
+    }
+
+    // Friend challenges. Progress and scores are manually entered by participants.
+    match /challenges/{challengeId} {
+      allow read: if signedIn()
+        && (resource.data.creatorUid == request.auth.uid || resource.data.recipientUid == request.auth.uid);
+
+      allow create: if signedIn()
+        && request.resource.data.keys().hasOnly([
+          'creatorUid', 'recipientUid', 'creatorName', 'recipientName', 'gameKey', 'gameName',
+          'kind', 'goal', 'goalText', 'deadlineAt', 'status', 'progress', 'scores', 'createdAt', 'updatedAt'
+        ])
+        && request.resource.data.keys().hasAll([
+          'creatorUid', 'recipientUid', 'creatorName', 'gameKey', 'gameName', 'kind', 'goal',
+          'goalText', 'deadlineAt', 'status', 'progress', 'scores', 'createdAt', 'updatedAt'
+        ])
+        && request.resource.data.creatorUid == request.auth.uid
+        && request.resource.data.recipientUid is string
+        && request.resource.data.recipientUid != request.auth.uid
+        && friendsWith(request.auth.uid, request.resource.data.recipientUid)
+        && !(request.resource.data.recipientUid in get(userPath(request.auth.uid)).data.get('blocked', []))
+        && !(request.auth.uid in get(userPath(request.resource.data.recipientUid)).data.get('blocked', []))
+        && request.resource.data.creatorName == get(userPath(request.auth.uid)).data.username
+        && request.resource.data.creatorName is string
+        && request.resource.data.creatorName.size() <= 20
+        && request.resource.data.get('recipientName', '') is string
+        && request.resource.data.get('recipientName', '').size() <= 20
+        && request.resource.data.gameKey is string
+        && request.resource.data.gameKey.size() > 0
+        && request.resource.data.gameKey.size() <= 180
+        && request.resource.data.gameName is string
+        && request.resource.data.gameName.size() > 0
+        && request.resource.data.gameName.size() <= 80
+        && request.resource.data.kind in ['play', 'score']
+        && request.resource.data.goal is number
+        && (request.resource.data.kind == 'score' && request.resource.data.goal == 0
+          || request.resource.data.kind == 'play' && request.resource.data.goal >= 1 && request.resource.data.goal <= 1000000)
+        && request.resource.data.goalText is string
+        && request.resource.data.goalText.size() <= 120
+        && request.resource.data.deadlineAt is timestamp
+        && request.resource.data.deadlineAt > request.time
+        && request.resource.data.status == 'pending'
+        && request.resource.data.progress is map
+        && request.resource.data.progress.keys().hasOnly([request.auth.uid, request.resource.data.recipientUid])
+        && request.resource.data.progress.get(request.auth.uid, 0) == 0
+        && request.resource.data.progress.get(request.resource.data.recipientUid, 0) == 0
+        && request.resource.data.scores is map
+        && request.resource.data.scores.keys().hasOnly([request.auth.uid, request.resource.data.recipientUid])
+        && request.resource.data.scores.get(request.auth.uid, 0) == 0
+        && request.resource.data.scores.get(request.resource.data.recipientUid, 0) == 0
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.updatedAt == request.time;
+
+      allow update: if (
+          signedIn()
+          && resource.data.recipientUid == request.auth.uid
+          && resource.data.status == 'pending'
+          && request.time <= resource.data.deadlineAt
+          && request.resource.data.status in ['accepted', 'rejected']
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'updatedAt'])
+          && request.resource.data.updatedAt == request.time
+        )
+        || (
+          signedIn()
+          && resource.data.status == 'pending'
+          && request.time > resource.data.deadlineAt
+          && request.auth.uid in [resource.data.creatorUid, resource.data.recipientUid]
+          && request.resource.data.status == 'expired'
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'updatedAt'])
+          && request.resource.data.updatedAt == request.time
+        )
+        || validChallengeProgressUpdate();
+
+      allow delete: if false;
+    }
+
+    // Event definitions are public, while only manually authorized admins can manage them.
+    match /events/{eventId} {
+      allow read: if true;
+      allow create: if isAdmin()
+        && request.resource.data.keys().hasOnly(['title', 'description', 'startsAt', 'endsAt', 'goal', 'rewardCoins', 'rewardItemId', 'active', 'createdBy', 'createdAt'])
+        && request.resource.data.keys().hasAll(['title', 'description', 'startsAt', 'endsAt', 'goal', 'rewardCoins', 'rewardItemId', 'active', 'createdBy', 'createdAt'])
+        && request.resource.data.title is string
+        && request.resource.data.title.size() >= 2
+        && request.resource.data.title.size() <= 60
+        && request.resource.data.description is string
+        && request.resource.data.description.size() <= 240
+        && request.resource.data.startsAt is timestamp
+        && request.resource.data.endsAt is timestamp
+        && request.resource.data.endsAt > request.resource.data.startsAt
+        && request.resource.data.goal is number
+        && request.resource.data.goal >= 1
+        && request.resource.data.goal <= 500
+        && request.resource.data.rewardCoins is number
+        && request.resource.data.rewardCoins >= 0
+        && request.resource.data.rewardCoins <= 500
+        && request.resource.data.rewardItemId in ['', 'event_starlight']
+        && request.resource.data.active == true
+        && request.resource.data.createdBy == request.auth.uid
+        && request.resource.data.createdAt == request.time;
+      allow update: if isAdmin()
+        && request.resource.data.createdBy == resource.data.createdBy
+        && request.resource.data.createdAt == resource.data.createdAt
+        && request.resource.data.keys().hasOnly(['title', 'description', 'startsAt', 'endsAt', 'goal', 'rewardCoins', 'rewardItemId', 'active', 'createdBy', 'createdAt', 'updatedAt'])
+        && request.resource.data.title is string
+        && request.resource.data.title.size() >= 2
+        && request.resource.data.title.size() <= 60
+        && request.resource.data.description is string
+        && request.resource.data.description.size() <= 240
+        && request.resource.data.startsAt is timestamp
+        && request.resource.data.endsAt is timestamp
+        && request.resource.data.endsAt > request.resource.data.startsAt
+        && request.resource.data.goal is number
+        && request.resource.data.goal >= 1
+        && request.resource.data.goal <= 500
+        && request.resource.data.rewardCoins is number
+        && request.resource.data.rewardCoins >= 0
+        && request.resource.data.rewardCoins <= 500
+        && request.resource.data.get('rewardItemId', '') in ['', 'event_starlight']
+        && request.resource.data.active is bool
+        && request.resource.data.get('updatedAt', request.time) == request.time;
+      allow delete: if isAdmin();
     }
 
     // Communities and groups
