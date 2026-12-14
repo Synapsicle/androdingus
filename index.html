@@ -1202,6 +1202,13 @@ import {
 } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js";
 import { getAnalytics, isSupported, logEvent } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-analytics.js";
 
+const returnMarker = "_anderdingus_return";
+if (window.location.protocol !== "file:" && new URL(window.location.href).searchParams.has(returnMarker)) {
+    const launcherURL = new URL(window.location.href);
+    launcherURL.searchParams.delete(returnMarker);
+    window.history.replaceState(window.history.state, "", launcherURL);
+}
+
 /* ====================== Firebase ====================== */
 const firebaseConfig = {
   apiKey: "AIzaSyBTgV_nSoH7MA7t0InOPH-Cf7eBMGTuiwE",
@@ -1236,7 +1243,8 @@ const auth = getAuth(app);
 const db = getFirestore(app);
 
 let analytics = null;
-isSupported().then(ok => { if (ok) analytics = getAnalytics(app); }).catch(() => {});
+isSupported().then(ok => { if (ok) analytics = getAnalytics(app); })
+    .catch(error => console.warn("Analytics initialization failed:", error));
 const track = (name, params) => { if (analytics) logEvent(analytics, name, params); };
 
 /* ====================== State ====================== */
@@ -1341,7 +1349,9 @@ function readDashboardRankCache() {
         if (saved && Date.now() - saved.at < DASHBOARD_RANK_CACHE_MS && Array.isArray(saved.mostPlayed) && Array.isArray(saved.trending)) {
             return { ...saved, loaded: true, error: false };
         }
-    } catch {}
+    } catch (error) {
+        console.warn("Could not read dashboard rank cache:", error);
+    }
     return { mostPlayed: [], trending: [], loaded: false, error: false, at: 0 };
 }
 
@@ -1352,7 +1362,9 @@ function saveDashboardRankCache() {
             trending: dashboardRank.trending,
             at: dashboardRank.at
         }));
-    } catch {}
+    } catch (error) {
+        console.warn("Could not save dashboard rank cache:", error);
+    }
 }
 
 const yesterdayStr = () => {
@@ -1580,7 +1592,7 @@ function checkAchievements() {
         if ((profile.achCount || 0) !== have.size && !pendingAch.has("_count")) {
             pendingAch.add("_count");
             updateDoc(ref, { achCount: have.size })
-                .catch(() => {})
+                .catch(error => console.warn("Achievement counter update failed:", error))
                 .finally(() => pendingAch.delete("_count"));
         }
         return;
@@ -1608,7 +1620,7 @@ function checkAchievements() {
             addUserNotification(currentUser.uid, {
                 type: "achievement", actorUid: currentUser.uid, actorName: profile.username,
                 body: `unlocked ${a.icon} ${a.name}`
-            }).catch(() => {});
+            }).catch(error => console.warn("Achievement notification failed:", error));
         });
         if (unlocked.length) {
             toast(`🪙 +${unlocked.length * 25} coins from achievements`);
@@ -1671,7 +1683,9 @@ function getPlaytimeData(uid = currentUser?.uid || "guest") {
                 remaining -= amount;
             });
         }
-    } catch {}
+    } catch (error) {
+        console.warn("Could not read saved playtime:", error);
+    }
 
     return data;
 }
@@ -1802,7 +1816,7 @@ function recordPlay(game, viaRandom) {
         .catch(err => console.warn("Could not record play:", err));
 
     setDoc(doc(db, "gameStats", sk(game)), { name, plays: increment(1), lastPlayedAt: serverTimestamp() }, { merge: true })
-        .catch(() => {});
+        .catch(error => console.warn("Could not save public game statistics:", error));
     recordSocialActivity("play", `played ${name}`, game);
     updateEventProgressOnPlay();
     const statId = sk(game);
@@ -1830,7 +1844,8 @@ const modalBody = document.getElementById("modalBody");
 
 function runCleanup() {
     if (modalCleanup) {
-        try { modalCleanup(); } catch {}
+        try { modalCleanup(); }
+        catch (error) { console.warn("Could not clean up the previous modal:", error); }
     }
     modalCleanup = null;
 }
@@ -2103,7 +2118,7 @@ async function register(rawName, email, password) {
         try {
             await claimProfile(cred.user.uid, name);
         } catch (ex) {
-            await deleteUser(cred.user).catch(() => {});
+            await deleteUser(cred.user).catch(error => console.warn("Could not remove the incomplete account:", error));
             throw ex;
         }
     } finally {
@@ -2174,7 +2189,8 @@ function startHeartbeat() {
     stopHeartbeat();
     const beat = () => {
         if (currentUser && profile) {
-            updateDoc(doc(db, "users", currentUser.uid), { lastSeen: serverTimestamp() }).catch(() => {});
+            updateDoc(doc(db, "users", currentUser.uid), { lastSeen: serverTimestamp() })
+                .catch(error => console.warn("Could not update player presence:", error));
         }
     };
     beat();
@@ -2421,7 +2437,7 @@ function profileComments(uid) {
                     actorName: profile.username,
                     body: "left a comment on your profile",
                     commentId: commentRef.id
-                }).catch(() => {});
+                }).catch(error => console.warn("Profile comment notification failed:", error));
             } catch (ex) { err.textContent = friendly(ex); }
         } }, input, err, h("button", { class: "action small", type: "submit", textContent: "Post comment" })));
     }
@@ -2965,12 +2981,13 @@ async function openNotifications() {
                     toast("That game isn't in the currently loaded repositories.");
                     return;
                 }
-                updateDoc(doc(db, "users", currentUser.uid, "notifications", item.id), { read: true }).catch(() => {});
+                updateDoc(doc(db, "users", currentUser.uid, "notifications", item.id), { read: true })
+                    .catch(error => console.warn("Could not mark the game invitation as read:", error));
                 if (item.actorUid) addUserNotification(item.actorUid, {
                     type: "game_invite_opened", actorUid: currentUser.uid, actorName: profile?.username,
                     body: `opened your invitation to try ${item.gameName || game.name}`,
                     gameKey: item.gameKey, gameName: item.gameName || game.name
-                }).catch(() => {});
+                }).catch(error => console.warn("Game invitation activity notification failed:", error));
                 launchGame(game);
             }));
             if (item.actorUid && !["game_invite", "message", "friend_request"].includes(item.type)) {
@@ -3412,7 +3429,9 @@ async function loadProfiles(uids) {
         try {
             const s = await getDoc(doc(db, "users", u));
             profCache.set(u, { data: s.exists() ? s.data() : null, at: Date.now() });
-        } catch {}
+        } catch (error) {
+            console.warn("Could not load a player profile:", error);
+        }
     }));
 }
 
@@ -3448,7 +3467,7 @@ async function sendRequest(uid) {
         addUserNotification(uid, {
             type: "friend_request", actorUid: currentUser.uid, actorName: profile.username,
             body: "sent you a friend request"
-        }).catch(() => {});
+        }).catch(error => console.warn("Friend request notification failed:", error));
         return "Friend request sent!";
     } catch (ex) {
         return friendly(ex);
@@ -3474,7 +3493,7 @@ async function acceptRequest(r) {
         addUserNotification(r.from, {
             type: "friend_accepted", actorUid: currentUser.uid, actorName: profile.username,
             body: "accepted your friend request"
-        }).catch(() => {});
+        }).catch(error => console.warn("Friend acceptance notification failed:", error));
         toast(`You and ${r.fromName} are now friends!`);
     } catch (ex) {
         toast(friendly(ex));
@@ -3489,7 +3508,8 @@ async function declineRequest(r) {
 async function removeFriend(uid) {
     try {
         await deleteDoc(doc(db, "users", currentUser.uid, "friends", uid));
-        await deleteDoc(doc(db, "users", uid, "friends", currentUser.uid)).catch(() => {});
+        await deleteDoc(doc(db, "users", uid, "friends", currentUser.uid))
+            .catch(error => console.warn("Could not remove the reciprocal friend record:", error));
         toast("Friend removed.");
     } catch (ex) {
         toast(friendly(ex));
@@ -3507,8 +3527,10 @@ async function toggleBlock(uid) {
         if (!blocked) {
             if (friends.some(friend => friend.uid === uid)) await removeFriend(uid);
             await Promise.all([
-                deleteDoc(doc(db, "friendRequests", `${currentUser.uid}_${uid}`)).catch(() => {}),
-                deleteDoc(doc(db, "friendRequests", `${uid}_${currentUser.uid}`)).catch(() => {})
+                deleteDoc(doc(db, "friendRequests", `${currentUser.uid}_${uid}`))
+                    .catch(error => console.warn("Could not remove the outgoing friend request:", error)),
+                deleteDoc(doc(db, "friendRequests", `${uid}_${currentUser.uid}`))
+                    .catch(error => console.warn("Could not remove the incoming friend request:", error))
             ]);
         }
         toast(blocked ? "Player unblocked." : "Player blocked. Their messages and profile will be hidden here.");
@@ -3690,7 +3712,7 @@ async function openDM(fuid) {
                 addUserNotification(fuid, {
                     type: "message", actorUid: me, actorName: senderName,
                     body: "sent you a direct message"
-                }).catch(() => {});
+                }).catch(error => console.warn("Direct message notification failed:", error));
             } catch (ex) {
                 toast(friendly(ex));
                 input.value = text;
@@ -3906,7 +3928,8 @@ chatForm.addEventListener("submit", async e => {
 
     try {
         await addDoc(collection(db, "chat"), msg);
-        updateDoc(doc(db, "users", currentUser.uid), { messagesSent: increment(1) }).catch(() => {});
+        updateDoc(doc(db, "users", currentUser.uid), { messagesSent: increment(1) })
+            .catch(error => console.warn("Could not update the sent-message count:", error));
     } catch (ex) {
         toast(friendly(ex));
         chatInput.value = text;
@@ -3937,11 +3960,13 @@ async function openReports() {
                 ),
                 btn("Delete msg", async () => {
                     await adminDeleteMessage(r.messageId);
-                    await deleteDoc(doc(db, "reports", d.id)).catch(() => {});
+                    await deleteDoc(doc(db, "reports", d.id))
+                        .catch(error => console.warn("Could not remove the resolved report:", error));
                     row.remove();
                 }, "action small danger"),
                 btn("Dismiss", async () => {
-                    await deleteDoc(doc(db, "reports", d.id)).catch(() => {});
+                    await deleteDoc(doc(db, "reports", d.id))
+                        .catch(error => console.warn("Could not dismiss the report:", error));
                     row.remove();
                 })
             );
@@ -4035,7 +4060,8 @@ function rankDashboardShelf(title, records, detail) {
             return detail(item?.value || 0);
         });
     }
-    const message = dashboardRank.error ? "Community activity is unavailable right now." : "Loading community activity...";
+    const message = dashboardRank.error ? "Community activity is unavailable right now."
+        : currentUser ? "Loading community activity..." : "Sign in to view community activity.";
     return h("section", { class: "dashboard-section" }, h("h3", { textContent: title }), h("p", { class: "dashboard-empty", textContent: message }));
 }
 
@@ -4257,6 +4283,7 @@ function openDashboardSettings() {
 document.getElementById("dashboardCustomize").addEventListener("click", openDashboardSettings);
 
 async function loadDashboardRank() {
+    if (!currentUser) return;
     if (dashboardRank.loaded && Date.now() - dashboardRank.at < DASHBOARD_RANK_CACHE_MS) return;
     if (dashboardRankPromise) return dashboardRankPromise;
 
@@ -4340,7 +4367,10 @@ function sameSet(a, b) {
 }
 
 function teardown() {
-    unsubs.forEach(u => { try { u(); } catch {} });
+    unsubs.forEach(unsubscribe => {
+        try { unsubscribe(); }
+        catch (error) { console.warn("Could not unsubscribe from a Firestore listener:", error); }
+    });
     unsubs = [];
     stopHeartbeat();
     profile = null;
@@ -4364,6 +4394,8 @@ onAuthStateChanged(auth, user => {
     currentUser = user;
 
     if (user) {
+        loadDashboardRank();
+
         // Profile
         unsubs.push(onSnapshot(doc(db, "users", user.uid), snap => {
             const previousLevel = knownProfileLevel;
@@ -4381,7 +4413,7 @@ onAuthStateChanged(auth, user => {
                 addUserNotification(user.uid, {
                     type: "level_up", actorUid: user.uid, actorName: profile.username,
                     body: `reached level ${nextLevel}`
-                }).catch(() => {});
+                }).catch(error => console.warn("Level-up notification failed:", error));
                 recordSocialActivity("achievement", `reached level ${nextLevel}`);
             }
             knownProfileLevel = nextLevel;
@@ -4397,7 +4429,8 @@ onAuthStateChanged(auth, user => {
                 const extra = local.filter(id => !cloud.has(id));
 
                 if (extra.length) {
-                    updateDoc(doc(db, "users", user.uid), { favorites: arrayUnion(...extra) }).catch(() => {});
+                    updateDoc(doc(db, "users", user.uid), { favorites: arrayUnion(...extra) })
+                        .catch(error => console.warn("Could not sync guest favorites:", error));
                     extra.forEach(id => cloud.add(id));
                 }
 
@@ -4432,7 +4465,7 @@ onAuthStateChanged(auth, user => {
         unsubs.push(onSnapshot(query(collection(db, "votes"), where("uid", "==", user.uid)), snap => {
             myVotes = new Map(snap.docs.map(d => [d.data().game, d.data().value]));
             updateVoteButtons();
-        }, () => {}));
+        }, error => console.warn("Vote listener error:", error)));
 
         // Friends list
         unsubs.push(onSnapshot(collection(db, "users", user.uid, "friends"), snap => {
@@ -4440,7 +4473,7 @@ onAuthStateChanged(auth, user => {
             checkAchievements();
             loadDashboardFriends();
             if (modalRefresh) modalRefresh();
-        }, () => {}));
+        }, error => console.warn("Friends listener error:", error)));
 
         // Incoming friend requests
         unsubs.push(onSnapshot(
@@ -4449,7 +4482,7 @@ onAuthStateChanged(auth, user => {
                 incoming = snap.docs.map(d => ({ id: d.id, ...d.data() }));
                 renderFriendBadge();
                 if (modalRefresh) modalRefresh();
-            }, () => {}
+            }, error => console.warn("Friend request listener error:", error)
         ));
 
         // Requests I sent that were accepted: create my side of the friendship
@@ -4465,13 +4498,13 @@ onAuthStateChanged(auth, user => {
                         console.warn("Could not finish friend request:", err);
                     }
                 });
-            }, () => {}
+            }, error => console.warn("Accepted friend request listener error:", error)
         ));
 
         // Admin check
         getDoc(doc(db, "admins", user.uid))
             .then(s => { isAdmin = s.exists(); renderChat(); })
-            .catch(() => {});
+            .catch(error => console.warn("Could not check administrator access:", error));
 
     } else {
         renderChatLoggedOut();
@@ -4491,7 +4524,8 @@ onAuthStateChanged(auth, user => {
 // Keep presence fresh when the user comes back to the tab
 document.addEventListener("visibilitychange", () => {
     if (document.visibilityState === "visible" && currentUser && profile) {
-        updateDoc(doc(db, "users", currentUser.uid), { lastSeen: serverTimestamp() }).catch(() => {});
+        updateDoc(doc(db, "users", currentUser.uid), { lastSeen: serverTimestamp() })
+            .catch(error => console.warn("Could not refresh player presence:", error));
         renderDaily();
     }
 });
@@ -4543,10 +4577,13 @@ function readCustomRepositories() {
                 const repo = normalizeRepository(item.catalogUrl || item.url, item.name);
                 repo.enabled = item.enabled !== false;
                 if (!repositories.some(existing => existing.id === repo.id)) repositories.push(repo);
-            } catch {}
+            } catch (error) {
+                console.warn("Skipping an invalid saved game repository:", error);
+            }
             return repositories;
         }, []);
-    } catch {
+    } catch (error) {
+        console.warn("Could not read saved game repositories:", error);
         return [];
     }
 }
@@ -5055,7 +5092,8 @@ async function vote(game, value) {
         if (sortMode === "top") filterGames();
 
         if (firstVote) {
-            updateDoc(doc(db, "users", currentUser.uid), { votesCast: increment(1) }).catch(() => {});
+            updateDoc(doc(db, "users", currentUser.uid), { votesCast: increment(1) })
+                .catch(error => console.warn("Could not update the vote count:", error));
         }
     } catch (ex) {
         toast(friendly(ex));
@@ -5206,9 +5244,18 @@ function toggleFavorite(id) {
 
 function resolveGameURL(game) {
     let gameURL;
+    const file = typeof game?.file === "string" ? game.file.trim() : "";
+
+    if (!file) {
+        throw new Error("This game does not have a launch URL.");
+    }
+
     try {
-        gameURL = new URL(String(game.file).replace(/^\/+/, ""), game.repoBase || DEFAULT_REPOSITORY.baseUrl);
-        if (!["http:", "https:"].includes(gameURL.protocol)) throw new Error("Unsupported game URL.");
+        gameURL = new URL(file.replace(/^\/+/, ""), game.repoBase || DEFAULT_REPOSITORY.baseUrl);
+        if (!["http:", "https:"].includes(gameURL.protocol) || gameURL.username || gameURL.password
+            || window.location.protocol === "https:" && gameURL.protocol !== "https:") {
+            throw new Error("Unsupported game URL.");
+        }
     } catch {
         throw new Error("This game has an invalid launch URL.");
     }
@@ -5313,7 +5360,7 @@ function openGamePlayer(game, viaRandom = false) {
         type: "button",
         textContent: "↻ Reload",
         // Load the actual HTML instead of displaying source text.
-        (async () => {
+        onclick: async () => {
             try {
                 const response = await fetch(gameURL.href);
 
@@ -5365,7 +5412,8 @@ function openGamePlayer(game, viaRandom = false) {
 
                 toast(error.message || "Could not load this game.");
             }
-        })();    });
+        }
+    });
     const fullscreen = h("button", { class: "action ghost", type: "button", textContent: "⛶ Fullscreen" });
     const openTab = h("button", {
         class: "action ghost",
@@ -5473,7 +5521,9 @@ function openGamePlayer(game, viaRandom = false) {
         document.removeEventListener("fullscreenchange", onFullscreenChange);
         window.removeEventListener("pagehide", finishPlaytime);
         finishPlaytime();
-        if (document.fullscreenElement && content.contains(document.fullscreenElement)) document.exitFullscreen().catch(() => {});
+        if (document.fullscreenElement && content.contains(document.fullscreenElement)) {
+            document.exitFullscreen().catch(error => console.warn("Could not exit fullscreen during player cleanup:", error));
+        }
         overlay.classList.remove("game-player-overlay");
         modalBody.parentElement.classList.remove("game-player-modal");
     };
@@ -5501,52 +5551,221 @@ function openGameInNewTab(game, viaRandom = false) {
     const gameName = String(game.name || "Browser game").slice(0, 100);
     const gameCategory = String(game.category || "Other").slice(0, 50);
     const appReturnUrl = window.location.href;
+    const launcherReturnUrl = new URL(appReturnUrl);
+    launcherReturnUrl.searchParams.set("_anderdingus_return", "1");
     let frame;
     try {
         playerTab.opener = null;
         const playerDocument = playerTab.document;
         playerDocument.open();
-        playerDocument.write(`<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Loading game…</title><style>
-            *{box-sizing:border-box}html,body{width:100%;height:100%;margin:0;overflow:hidden;background:#080b12;color:#f4f5ff;font:14px/1.45 system-ui,-apple-system,Segoe UI,sans-serif}
-            body{display:block}.bar{position:fixed;z-index:2;top:10px;right:10px;left:10px;display:flex;align-items:center;gap:12px;min-height:44px;padding:5px 12px;border:1px solid #343b50;border-radius:12px;background:rgba(17,23,37,.9);box-shadow:0 8px 26px #0006;backdrop-filter:blur(12px);opacity:.84;transition:opacity .2s}.bar:hover,.bar:focus-within{opacity:1}
-            .name{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:750}.meta{color:#9da8bf;font-size:12px}.spacer{flex:1}.stage{position:fixed;inset:0;min-height:0}.game-frame{width:100%;height:100%;border:0;background:#080b12}
-            a,.bar button{padding:7px 10px;border:1px solid #343b50;border-radius:8px;background:#1a2131;color:#f4f5ff;text-decoration:none;font:inherit;white-space:nowrap;cursor:pointer}
-            a:hover,.bar button:hover{border-color:#9b8cff;background:#252b3e}
-            .fallback{position:absolute;z-index:3;right:14px;bottom:14px;left:14px;max-width:760px;margin:auto;padding:14px 16px;border:1px solid #45416f;border-radius:13px;background:rgba(17,23,37,.97);box-shadow:0 14px 45px #0008}
-            .fallback[hidden]{display:none}.fallback p{margin:5px 0 11px;color:#c5ccdd}.fallback-actions{display:flex;gap:8px;flex-wrap:wrap}.notice{color:#aab4ca;font-size:12px}
-            @media(max-width:600px){.bar{top:6px;right:6px;left:6px;min-height:42px;gap:6px;padding:5px}.meta{display:none}.bar a,.bar button{padding:6px;font-size:12px}}
-        </style></head><body><header class="bar"><strong class="name" id="gameName"></strong><span class="meta" id="gameCategory"></span><span class="spacer"></span><a id="returnLink">← Anderdingus</a><button type="button" id="helpToggle" aria-expanded="false">Game not loading?</button><button type="button" id="fullscreenButton">⛶ Fullscreen</button></header><main class="stage"><iframe class="game-frame" id="gameFrame" allow="autoplay; fullscreen; gamepad" allowfullscreen referrerpolicy="strict-origin-when-cross-origin" title="Browser game"></iframe><section class="fallback" id="fallbackPanel" hidden role="status"><strong>This game may block embedded play</strong><p>Some game hosts prevent iframe embedding. If the game is blank or shows a connection error, open it directly instead.</p><div class="fallback-actions"><a id="directLink" target="_blank" rel="noopener noreferrer">Open game directly</a><a id="returnLinkPanel">Return to Anderdingus Games</a></div></section></main></body></html>`);
+        playerDocument.write(`<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <title>Loading game…</title>
+    <style>
+        *{box-sizing:border-box}html,body{width:100%;height:100%;margin:0;overflow:hidden;background:#080b12;color:#f4f5ff;font:14px/1.45 system-ui,-apple-system,Segoe UI,sans-serif}
+        body{display:block}.bar{position:fixed;z-index:2;top:10px;right:10px;left:10px;display:flex;align-items:center;gap:12px;min-height:44px;padding:5px 12px;border:1px solid #343b50;border-radius:12px;background:rgba(17,23,37,.9);box-shadow:0 8px 26px #0006;backdrop-filter:blur(12px);opacity:.84;transition:opacity .2s}.bar:hover,.bar:focus-within{opacity:1}
+        .bar{border-color:transparent;background:transparent;box-shadow:none;backdrop-filter:none;pointer-events:none}.bar a,.bar button{pointer-events:auto}
+        .name{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:750}.meta{color:#9da8bf;font-size:12px}.spacer{flex:1}.stage{position:fixed;inset:0;min-height:0}.game-frame{width:100%;height:100%;border:0;background:#080b12}
+        a,.bar button,.fallback button{padding:7px 10px;border:1px solid #343b50;border-radius:8px;background:#1a2131;color:#f4f5ff;text-decoration:none;font:inherit;white-space:nowrap;cursor:pointer}
+        a:hover,.bar button:hover,.fallback button:hover{border-color:#9b8cff;background:#252b3e}.loading{position:absolute;z-index:1;top:50%;left:50%;transform:translate(-50%,-50%);padding:12px 16px;border:1px solid #343b50;border-radius:10px;background:#111725;color:#dce1f0}.loading[hidden]{display:none}
+        .fallback{position:absolute;z-index:3;right:14px;bottom:14px;left:14px;max-width:760px;margin:auto;padding:14px 16px;border:1px solid #45416f;border-radius:13px;background:rgba(17,23,37,.97);box-shadow:0 14px 45px #0008}
+        .fallback[hidden]{display:none}.fallback p{margin:5px 0 11px;color:#c5ccdd}.fallback-actions{display:flex;gap:8px;flex-wrap:wrap}
+        @media(max-width:600px){.bar{top:6px;right:6px;left:6px;min-height:42px;gap:6px;padding:5px}.meta{display:none}.bar a,.bar button{padding:6px;font-size:12px}}
+    </style>
+</head>
+<body>
+    <header class="bar"><strong class="name" id="gameName"></strong><span class="meta" id="gameCategory"></span><span class="spacer"></span><a id="returnLink">← Anderdingus</a><button type="button" id="helpToggle" aria-expanded="false" aria-controls="fallbackPanel">Game not loading?</button><button type="button" id="fullscreenButton">⛶ Fullscreen</button></header>
+    <main class="stage">
+        <iframe class="game-frame" id="gameFrame" sandbox="allow-scripts allow-forms allow-popups allow-downloads allow-pointer-lock allow-presentation" allow="autoplay; fullscreen; gamepad" allowfullscreen referrerpolicy="strict-origin-when-cross-origin" title="Browser game"></iframe>
+        <div class="loading" id="loadingPanel" role="status">Loading game…</div>
+        <section class="fallback" id="fallbackPanel" hidden role="status"><strong id="fallbackTitle">Game not loading?</strong><p id="fallbackMessage">If the game area remains blank, check your connection and retry.</p><div class="fallback-actions"><button type="button" id="retryButton">Retry</button><a id="returnLinkPanel">Return to Anderdingus Games</a></div></section>
+    </main>
+</body>
+</html>`);
         playerDocument.close();
         playerDocument.title = `${gameName} — Anderdingus Games`;
         playerDocument.getElementById("gameName").textContent = gameName;
         playerDocument.getElementById("gameCategory").textContent = gameCategory;
-        playerDocument.getElementById("returnLink").href = appReturnUrl;
-        playerDocument.getElementById("returnLinkPanel").href = appReturnUrl;
-        playerDocument.getElementById("directLink").href = gameURL.href;
+        const returnToLauncher = event => {
+            event.preventDefault();
+            playerTab.location.replace(launcherReturnUrl.href);
+        };
+        const returnLink = playerDocument.getElementById("returnLink");
+        const returnLinkPanel = playerDocument.getElementById("returnLinkPanel");
+        returnLink.href = launcherReturnUrl.href;
+        returnLinkPanel.href = launcherReturnUrl.href;
+        returnLink.addEventListener("click", returnToLauncher);
+        returnLinkPanel.addEventListener("click", returnToLauncher);
         frame = playerDocument.getElementById("gameFrame");
         frame.title = `${gameName} game player`;
-        frame.src = gameURL.href;
         const helpToggle = playerDocument.getElementById("helpToggle");
         const fallbackPanel = playerDocument.getElementById("fallbackPanel");
+        const fallbackTitle = playerDocument.getElementById("fallbackTitle");
+        const fallbackMessage = playerDocument.getElementById("fallbackMessage");
+        const loadingPanel = playerDocument.getElementById("loadingPanel");
+        const retryButton = playerDocument.getElementById("retryButton");
+        const fullscreenButton = playerDocument.getElementById("fullscreenButton");
+        let activeRequest = null;
+        let loadAttempt = 0;
+        let frameLoadTimeout = null;
+        let frameLoadHandler = null;
+        let loadErrorMessage = "";
+        const showFallback = (message, title = "Game could not be loaded") => {
+            fallbackTitle.textContent = message ? title : "Game not loading?";
+            fallbackMessage.textContent = message || "Some games rely on external services. Check your connection or retry the game.";
+            loadingPanel.hidden = true;
+            fallbackPanel.hidden = false;
+            retryButton.disabled = false;
+            helpToggle.setAttribute("aria-expanded", "true");
+        };
+        // The game frame has an opaque origin, so report only validated errors via postMessage.
+        playerTab.addEventListener("message", event => {
+            if (event.source !== frame.contentWindow || event.origin !== "null"
+                || event.data?.type !== "anderdingus-game-error" || event.data.attempt !== loadAttempt) return;
+            loadErrorMessage = String(event.data.message || "The game reported a loading error.").slice(0, 300);
+            console.warn("Game resource/runtime error:", loadErrorMessage);
+            showFallback(loadErrorMessage, "Some game content may be unavailable");
+        });
+        const loadGame = async () => {
+            const attempt = ++loadAttempt;
+            activeRequest?.abort();
+            const controller = new AbortController();
+            activeRequest = controller;
+            loadErrorMessage = "";
+            loadingPanel.hidden = false;
+            fallbackPanel.hidden = true;
+            retryButton.disabled = true;
+            helpToggle.setAttribute("aria-expanded", "false");
+            playerDocument.title = `Loading ${gameName} — Anderdingus Games`;
+
+            if (frameLoadTimeout !== null) playerTab.clearTimeout(frameLoadTimeout);
+            const requestTimeout = playerTab.setTimeout(() => controller.abort(), 30000);
+
+            try {
+                if (/\.(?:m?js)$/i.test(gameURL.pathname)) {
+                    throw new Error("This game URL points to a JavaScript file, not a playable HTML game page.");
+                }
+
+                const response = await fetch(gameURL.href, { signal: controller.signal });
+                if (!response.ok) {
+                    const message = response.status === 403
+                        ? "The game host rejected this file (HTTP 403). It may be unavailable or exceed the host's 50 MB limit."
+                        : `The game host returned HTTP ${response.status}.`;
+                    throw new Error(message);
+                }
+
+                const contentLength = Number(response.headers.get("content-length"));
+                if (Number.isFinite(contentLength) && contentLength > 50 * 1024 * 1024) {
+                    throw new Error("This game exceeds the 50 MB download limit.");
+                }
+
+                let html = await response.text();
+                if (attempt !== loadAttempt || playerTab.closed) return;
+                if (/package size exceeded the configured limit/i.test(html)) {
+                    throw new Error("The CDN rejected this game because it exceeds the 50 MB delivery limit.");
+                }
+                if (!/<html[\s>]|<!doctype\s+html|<head[\s>]|<body[\s>]|<module[\s>]/i.test(html)) {
+                    throw new Error("The game URL did not return an HTML game page.");
+                }
+
+                // Standalone games cannot call the ad-host-only parent API used by this wrapper.
+                html = html.replace(/<script>\s*window\.parent\.maeExportApis_\(\);\s*<\/script>/gi, "");
+
+                const hasBase = /<base\b[^>]*\bhref\s*=/i.test(html);
+                const hasContentSecurityPolicy = response.headers.has("content-security-policy")
+                    || /<meta\b[^>]*http-equiv\s*=\s*["']?content-security-policy/i.test(html);
+                const reporterScript = [
+                    'window.addEventListener("error",function(event){',
+                    'var target=event.target;',
+                    `if(target&&target!==window){var resource=target.src||target.href||target.tagName;parent.postMessage({type:"anderdingus-game-error",attempt:${attempt},message:"A game resource failed to load"+(resource?": "+resource:"")},"*");return;}`,
+                    `if(event.message)parent.postMessage({type:"anderdingus-game-error",attempt:${attempt},message:"Game script error: "+event.message.slice(0,240)},"*");`,
+                    '},true);',
+                    `window.addEventListener("unhandledrejection",function(event){parent.postMessage({type:"anderdingus-game-error",attempt:${attempt},message:"Game runtime error: "+String(event.reason).slice(0,240)},"*");});`,
+                    'function createGameStorage(){var values=Object.create(null);return{get length(){return Object.keys(values).length;},key:function(index){return Object.keys(values)[index]||null;},getItem:function(key){key=String(key);return Object.prototype.hasOwnProperty.call(values,key)?values[key]:null;},setItem:function(key,value){values[String(key)]=String(value);},removeItem:function(key){delete values[String(key)];},clear:function(){Object.keys(values).forEach(function(key){delete values[key];});}};}',
+                    '["localStorage","sessionStorage"].forEach(function(name){try{void window[name];}catch(error){if(error.name!=="SecurityError")throw error;Object.defineProperty(window,name,{configurable:true,value:createGameStorage()});}});'
+                ].join("");
+                const reporterTag = hasContentSecurityPolicy ? "" : `<script>${reporterScript}</scr` + "ipt>";
+                let headContent = reporterTag;
+
+                if (!hasBase) {
+                    const baseURL = new URL(".", gameURL.href).href
+                        .replace(/&/g, "&amp;")
+                        .replace(/"/g, "&quot;");
+                    headContent = `<base href="${baseURL}">${headContent}`;
+                }
+
+                if (headContent && /<head[^>]*>/i.test(html)) {
+                    html = html.replace(/<head[^>]*>/i, match => match + headContent);
+                } else if (headContent && /<html[^>]*>/i.test(html)) {
+                    html = html.replace(/<html[^>]*>/i, match => `${match}<head>${headContent}</head>`);
+                } else if (headContent) {
+                    html = `<!doctype html><html><head>${headContent}</head><body>${html}</body></html>`;
+                }
+
+                if (attempt !== loadAttempt || playerTab.closed) return;
+                if (frameLoadHandler) frame.removeEventListener("load", frameLoadHandler);
+                frameLoadHandler = () => {
+                    if (attempt !== loadAttempt || playerTab.closed) return;
+                    if (frameLoadTimeout !== null) playerTab.clearTimeout(frameLoadTimeout);
+                    frameLoadTimeout = null;
+                    frameLoadHandler = null;
+                    if (loadErrorMessage) {
+                        showFallback(loadErrorMessage, "Some game content may be unavailable");
+                    } else {
+                        loadingPanel.hidden = true;
+                        fallbackPanel.hidden = true;
+                        retryButton.disabled = false;
+                        helpToggle.setAttribute("aria-expanded", "false");
+                        playerDocument.title = `${gameName} — Anderdingus Games`;
+                    }
+                };
+                frame.addEventListener("load", frameLoadHandler, { once: true });
+                frameLoadTimeout = playerTab.setTimeout(() => {
+                    if (attempt !== loadAttempt || playerTab.closed) return;
+                    showFallback("The game page did not finish loading. Its host may be unavailable or blocking required resources.", "Game is taking longer to load");
+                }, 30000);
+
+                frame.srcdoc = html;
+            } catch (error) {
+                if (attempt !== loadAttempt || playerTab.closed) return;
+                console.error("Game launch error:", error);
+                let message = error.message || "The game could not be loaded. Please try again later.";
+                if (error.name === "AbortError") {
+                    message = "The game download took too long. Check your connection and retry.";
+                } else if (error instanceof TypeError) {
+                    message = "The game host could not be reached. Check your internet connection, CDN availability, or access restrictions.";
+                }
+                showFallback(message);
+            } finally {
+                playerTab.clearTimeout(requestTimeout);
+                if (activeRequest === controller) activeRequest = null;
+                if (attempt === loadAttempt && !frameLoadTimeout) retryButton.disabled = false;
+            }
+        };
         helpToggle.addEventListener("click", () => {
             fallbackPanel.hidden = !fallbackPanel.hidden;
             helpToggle.setAttribute("aria-expanded", String(!fallbackPanel.hidden));
         });
-        frame.addEventListener("error", () => {
-            fallbackPanel.hidden = false;
-            helpToggle.setAttribute("aria-expanded", "true");
-        });
-        playerDocument.getElementById("fullscreenButton").addEventListener("click", async () => {
+        retryButton.addEventListener("click", loadGame);
+        const updateFullscreenButton = () => {
+            fullscreenButton.textContent = playerDocument.fullscreenElement ? "⛶ Exit fullscreen" : "⛶ Fullscreen";
+        };
+        playerDocument.addEventListener("fullscreenchange", updateFullscreenButton);
+        fullscreenButton.addEventListener("click", async () => {
             try {
                 if (playerDocument.fullscreenElement) await playerDocument.exitFullscreen();
                 else await frame.requestFullscreen();
             } catch {
-                fallbackPanel.hidden = false;
-                helpToggle.setAttribute("aria-expanded", "true");
+                showFallback("Fullscreen is not available in this browser.", "Fullscreen unavailable");
             }
         });
+        loadGame();
     } catch (error) {
-        try { playerTab.close(); } catch {}
+        try { playerTab.close(); }
+        catch (closeError) { console.warn("Could not close the incomplete game tab:", closeError); }
         console.warn("Could not prepare game tab:", error);
         toast("The game tab could not be prepared. Please try again.");
         return false;
@@ -5975,14 +6194,16 @@ function renderChallengeCard(challenge, refresh) {
         controls.push(btn("Accept", async () => {
             try {
                 await updateDoc(doc(db, "challenges", challenge.id), { status: "accepted", updatedAt: serverTimestamp() });
-                await challengeNotification(challenge.creatorUid, challenge.id, { key: challenge.gameKey, name: challenge.gameName }, "accepted your game challenge").catch(() => {});
+                await challengeNotification(challenge.creatorUid, challenge.id, { key: challenge.gameKey, name: challenge.gameName }, "accepted your game challenge")
+                    .catch(error => console.warn("Challenge acceptance notification failed:", error));
                 await refresh();
             } catch (ex) { toast(friendly(ex)); }
         }, "action small"));
         controls.push(btn("Decline", async () => {
             try {
                 await updateDoc(doc(db, "challenges", challenge.id), { status: "rejected", updatedAt: serverTimestamp() });
-                await challengeNotification(challenge.creatorUid, challenge.id, { key: challenge.gameKey, name: challenge.gameName }, "declined your game challenge").catch(() => {});
+                await challengeNotification(challenge.creatorUid, challenge.id, { key: challenge.gameKey, name: challenge.gameName }, "declined your game challenge")
+                    .catch(error => console.warn("Challenge decline notification failed:", error));
                 await refresh();
             } catch (ex) { toast(friendly(ex)); }
         }, "action small ghost"));
@@ -5998,7 +6219,8 @@ function renderChallengeCard(challenge, refresh) {
             try {
                 await updateDoc(doc(db, "challenges", challenge.id), change);
                 if (change.status === "completed") {
-                    await challengeNotification(otherUid, challenge.id, { key: challenge.gameKey, name: challenge.gameName }, "completed the challenge").catch(() => {});
+                    await challengeNotification(otherUid, challenge.id, { key: challenge.gameKey, name: challenge.gameName }, "completed the challenge")
+                        .catch(error => console.warn("Challenge completion notification failed:", error));
                     await recordSocialActivity("challenge", `completed the challenge for ${challenge.gameName}`, game);
                 }
                 await refresh();
@@ -6010,7 +6232,8 @@ function renderChallengeCard(challenge, refresh) {
             const nextStatus = scoreMode && challenge.status === "accepted" ? "completed" : "expired";
             try {
                 await updateDoc(doc(db, "challenges", challenge.id), { status: nextStatus, updatedAt: serverTimestamp() });
-                await challengeNotification(otherUid, challenge.id, { key: challenge.gameKey, name: challenge.gameName }, scoreMode ? "closed the score challenge; scores are self-reported" : "marked the challenge expired").catch(() => {});
+                await challengeNotification(otherUid, challenge.id, { key: challenge.gameKey, name: challenge.gameName }, scoreMode ? "closed the score challenge; scores are self-reported" : "marked the challenge expired")
+                    .catch(error => console.warn("Challenge status notification failed:", error));
                 if (nextStatus === "completed") await recordSocialActivity("challenge", `closed the score challenge for ${challenge.gameName}`, game);
                 await refresh();
             } catch (ex) { toast(friendly(ex)); }
@@ -6066,7 +6289,8 @@ async function openChallenges() {
                 scores: { [currentUser.uid]: 0, [recipientUid]: 0 },
                 createdAt: serverTimestamp(), updatedAt: serverTimestamp()
             });
-            await challengeNotification(recipientUid, challengeRef.id, { key: gameKey(game), name: game.name }, `challenged you to play ${game.name}`).catch(() => {});
+            await challengeNotification(recipientUid, challengeRef.id, { key: gameKey(game), name: game.name }, `challenged you to play ${game.name}`)
+                .catch(error => console.warn("New challenge notification failed:", error));
             await recordSocialActivity("challenge", `challenged ${friendProfile?.username || "a friend"} to play ${game.name}`, game);
             form.reset(); deadline.value = dayStr(end); kind.dispatchEvent(new Event("change"));
             await refresh();
