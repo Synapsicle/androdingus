@@ -1014,6 +1014,39 @@ input:focus, textarea:focus, select:focus { border-color: rgba(155,140,255,.7); 
 .activity-card { display: flex; align-items: flex-start; gap: 12px; }
 .activity-card .activity-content { flex: 1; min-width: 0; }
 .activity-card time { color: var(--muted); font-size: 12px; }
+.community-feed { display: grid; gap: 12px; margin: 12px 0; }
+.community-feed-filters { display: flex; flex-wrap: wrap; gap: 7px; margin: 12px 0; }
+.community-post { min-width: 0; padding: 15px; border: 1px solid var(--line); border-radius: var(--radius-card); background: linear-gradient(145deg,rgba(25,31,48,.98),rgba(17,22,35,.98)); box-shadow: 0 10px 30px rgba(0,0,0,.17); animation: feed-enter .18s ease-out; }
+.community-post-head { display: flex; align-items: flex-start; gap: 11px; }
+.community-avatar-link { display: grid; place-items: center; flex: none; width: 44px; height: 44px; padding: 0; border: 1px solid var(--line); border-radius: 14px; background: var(--surface-hover); font-size: 24px; cursor: pointer; }
+.community-avatar-link:hover { border-color: var(--accent); transform: translateY(-1px); }
+.community-post-author { flex: 1; min-width: 0; }
+.community-post-author button { padding: 0; border: 0; background: none; color: var(--text); font-weight: 800; cursor: pointer; text-align: left; }
+.community-post-author button:hover { color: #c9c1ff; text-decoration: underline; }
+.community-post-author small, .community-post time { display: block; color: var(--muted); font-size: 12px; }
+.community-post-type { display: inline-flex; align-items: center; padding: 4px 8px; border: 1px solid var(--line); border-radius: 999px; background: rgba(155,140,255,.1); color: #d7d0ff; font-size: 11px; font-weight: 800; white-space: nowrap; }
+.community-post-body { margin: 12px 0; overflow-wrap: anywhere; white-space: pre-wrap; }
+.community-game { display: flex; align-items: center; gap: 10px; padding: 10px; margin: 10px 0; border: 1px solid var(--line); border-radius: 12px; background: rgba(8,12,22,.34); }
+.community-game > span { font-size: 24px; }
+.community-game > div { flex: 1; min-width: 0; }
+.community-game small { display: block; color: var(--muted); }
+.community-game-suggestions { display: flex; flex-wrap: wrap; gap: 6px; }
+.community-game-suggestions .action { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+.community-post-actions, .community-post-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; margin-top: 11px; }
+.community-comments { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--line); }
+.community-comment { display: flex; align-items: flex-start; gap: 8px; padding: 9px 0; border-bottom: 1px solid rgba(190,205,235,.08); }
+.community-comment-avatar { display: grid; place-items: center; flex: none; width: 32px; height: 32px; border-radius: 10px; background: var(--surface-hover); }
+.community-comment-content { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.community-comment-content p { margin: 4px 0 0; white-space: pre-wrap; }
+.community-comment-content small { color: var(--muted); }
+.community-comment-form { display: flex; align-items: flex-end; gap: 8px; margin-top: 10px; }
+.community-comment-form textarea { flex: 1; min-width: 0; min-height: 42px; max-height: 110px; padding: 9px 11px; resize: vertical; }
+.community-compose textarea { width: 100%; min-height: 105px; resize: vertical; }
+.community-compose select { max-width: 100%; }
+.community-feed-loading { display: flex; align-items: center; gap: 9px; color: var(--muted); }
+.community-feed-loading::before { width: 14px; height: 14px; border: 2px solid rgba(190,205,235,.25); border-top-color: var(--accent); border-radius: 50%; content: ""; animation: feed-spin .7s linear infinite; }
+@keyframes feed-spin { to { transform: rotate(360deg); } }
+@keyframes feed-enter { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
 .player-new-tab-fallback { position: fixed; z-index: 5; right: 12px; bottom: 12px; left: 12px; padding: 11px 14px; border: 1px solid rgba(155,140,255,.3); border-radius: 12px; background: rgba(16,21,34,.96); color: #e8ebf6; font: 14px/1.45 system-ui,sans-serif; }
 .player-new-tab-fallback button { margin-left: 8px; padding: 7px 11px; border: 1px solid rgba(255,255,255,.2); border-radius: 8px; background: #6554d2; color: white; font: inherit; cursor: pointer; }
 .player-new-tab-fallback a { margin-left: 8px; color: #c9c1ff; }
@@ -1058,6 +1091,10 @@ input:focus, textarea:focus, select:focus { border-color: rgba(155,140,255,.7); 
     .dashboard-hero { flex-direction: column; }
     .dashboard-player-stats { min-width: 0; }
     .collection-card-head, .challenge-head { flex-direction: column; }
+    .community-post { padding: 12px; border-radius: 15px; }
+    .community-post-head { gap: 8px; }
+    .community-post-type { max-width: 40%; overflow: hidden; text-overflow: ellipsis; }
+    .community-comment-form { align-items: stretch; flex-direction: column; }
 }
 </style>
 </head>
@@ -1198,7 +1235,7 @@ import {
     getFirestore, doc, getDoc, getDocs, setDoc, updateDoc, deleteDoc,
     onSnapshot, collection, collectionGroup, query, where, orderBy, limit, addDoc,
     serverTimestamp, arrayUnion, arrayRemove, increment, runTransaction,
-    FieldPath
+    FieldPath, writeBatch
 } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js";
 import { getAnalytics, isSupported, logEvent } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-analytics.js";
 
@@ -1211,13 +1248,13 @@ if (window.location.protocol !== "file:" && new URL(window.location.href).search
 
 /* ====================== Firebase ====================== */
 const firebaseConfig = {
-  apiKey: "AIzaSyBTgV_nSoH7MA7t0InOPH-Cf7eBMGTuiwE",
-  authDomain: "bobby-ef549.firebaseapp.com",
-  projectId: "bobby-ef549",
-  storageBucket: "bobby-ef549.firebasestorage.app",
-  messagingSenderId: "76539222479",
-  appId: "1:76539222479:web:791ef2ed43832617a15aba",
-  measurementId: "G-F5YQ4D16J7"
+    apiKey: "AIzaSyCx4v09Q3A-30hG31GINInDAyHQ3952tOk",
+    authDomain: "bobby-bcbfe.firebaseapp.com",
+    projectId: "bobby-bcbfe",
+    storageBucket: "bobby-bcbfe.firebasestorage.app",
+    messagingSenderId: "651897837940",
+    appId: "1:651897837940:web:c76b341164804f4c2f3421",
+    measurementId: "G-LLCMKX8TJ7"
 };
 
 // Optional: paste your reCAPTCHA v3 site key here to turn on Firebase App Check.
@@ -2921,7 +2958,7 @@ let notificationsOpen = false;
 
 async function addUserNotification(uid, data) {
     if (!uid) return;
-    await addDoc(collection(db, "users", uid, "notifications"), {
+    const notification = {
         type: String(data.type || "announcement").slice(0, 40),
         actorUid: String(data.actorUid || "").slice(0, 128),
         actorName: String(data.actorName || "Anderdingus Games").slice(0, 40),
@@ -2929,9 +2966,17 @@ async function addUserNotification(uid, data) {
         gameKey: String(data.gameKey || "").slice(0, 180),
         gameName: String(data.gameName || "").slice(0, 100),
         commentId: String(data.commentId || "").slice(0, 128),
+        postId: String(data.postId || "").slice(0, 128),
         createdAt: serverTimestamp(),
         read: false
-    });
+    };
+    if (data.notificationId) {
+        const notificationRef = doc(db, "users", uid, "notifications", String(data.notificationId).slice(0, 128));
+        if ((await getDoc(notificationRef)).exists()) return;
+        await setDoc(notificationRef, notification);
+        return;
+    }
+    await addDoc(collection(db, "users", uid, "notifications"), notification);
 }
 
 function renderNotificationBadge() {
@@ -2963,6 +3008,8 @@ async function openNotifications() {
                 : item.type === "achievement" ? "Achievement unlocked"
                 : item.type === "level_up" ? "Level up"
                 : item.type === "profile_comment" ? "Profile comment"
+                : item.type === "post_like" ? "Post liked"
+                : item.type === "post_comment" ? "Post comment"
                 : item.type === "challenge" ? "Friend challenge"
                 : item.type === "announcement" ? "Community announcement"
                 : "Notification";
@@ -2974,6 +3021,9 @@ async function openNotifications() {
 
             if (item.type === "friend_request") actions.push(btn("Friends", openFriends));
             if (item.type === "challenge") actions.push(btn("View challenges", openChallenges));
+            if (["post_like", "post_comment"].includes(item.type) && item.postId) {
+                actions.push(btn("View post", () => openSocialFeed(item.postId)));
+            }
             if (item.type === "message" && item.actorUid) actions.push(btn("Reply", () => openDM(item.actorUid)));
             if (item.type === "game_invite" && item.gameKey) actions.push(btn("Play game", async () => {
                 const game = allGames.find(candidate => gameKey(candidate) === item.gameKey);
@@ -2996,7 +3046,7 @@ async function openNotifications() {
             if (!item.read) actions.push(btn("Mark read", () => updateDoc(doc(db, "users", currentUser.uid, "notifications", item.id), { read: true }).catch(ex => toast(friendly(ex)))));
 
             return h("article", { class: `notification-row${item.read ? "" : " unread"}` },
-                h("span", { textContent: item.type === "achievement" ? "🏆" : item.type === "game_invite" ? "🎮" : item.type === "challenge" ? "⚔️" : "🔔", "aria-hidden": "true" }),
+                h("span", { textContent: item.type === "achievement" ? "🏆" : item.type === "game_invite" ? "🎮" : item.type === "challenge" ? "⚔️" : item.type === "post_like" ? "❤️" : item.type === "post_comment" ? "💬" : "🔔", "aria-hidden": "true" }),
                 content,
                 actions.length ? h("div", { class: "row-btns", style: "margin:0" }, actions) : null);
         });
@@ -6314,70 +6364,672 @@ async function openChallenges() {
     modalRefresh = refresh;
 }
 
-async function recordSocialActivity(type, message, game = null) {
-    if (!currentUser || !profile || profile.activityVisibility === "private") return;
-    try {
-        await addDoc(collection(db, "users", currentUser.uid, "activity"), {
-            ownerUid: currentUser.uid, type: String(type).slice(0, 24),
-            message: String(message).slice(0, 180), gameKey: game ? gameKey(game).slice(0, 180) : "",
-            gameName: String(game?.name || "").slice(0, 80),
-            visibility: profile.activityVisibility === "public" ? "public" : "friends",
-            createdAt: serverTimestamp()
-        });
-    } catch (error) { console.warn("Could not save activity item:", error); }
+const COMMUNITY_PAGE_SIZE = 20;
+const COMMUNITY_SOURCE_PAGE_SIZE = 10;
+const COMMUNITY_FILTERS = [
+    { id: "all", label: "All activity" },
+    { id: "friends", label: "Friends" },
+    { id: "achievements", label: "Achievements" },
+    { id: "recommendations", label: "Game recommendations" },
+    { id: "groups", label: "Groups" }
+];
+
+function communityVisibility(p) {
+    if (p?.activityVisibility === "private" || p?.profileVisibility === "private") return "private";
+    if (p?.activityVisibility === "public" && p?.profileVisibility === "public") return "public";
+    return "friends";
 }
 
 function activityTime(item) {
     return item.createdAt?.toDate?.().toLocaleString?.() || "Just now";
 }
 
-async function openSocialFeed() {
+function communityPostType(type) {
+    return ({
+        post: "Post", recommendation: "Game recommendation", review: "Game review",
+        achievement: "Achievement", play: "Game activity", challenge: "Challenge",
+        collection: "Collection", group: "Group discussion"
+    })[type] || "Community update";
+}
+
+async function recordSocialActivity(type, message, game = null) {
+    if (!currentUser || !profile || profile.activityVisibility === "private" || profile.profileVisibility === "private") return;
+    try {
+        const activityRef = await addDoc(collection(db, "users", currentUser.uid, "activity"), {
+            ownerUid: currentUser.uid, type: String(type).slice(0, 24),
+            message: String(message).slice(0, 180), gameKey: game ? gameKey(game).slice(0, 180) : "",
+            gameName: String(game?.name || "").slice(0, 80),
+            visibility: profile.activityVisibility === "public" ? "public" : "friends",
+            createdAt: serverTimestamp()
+        });
+        await addDoc(collection(db, "communityPosts"), {
+            ownerUid: currentUser.uid,
+            authorName: String(profile.username || "Player").slice(0, 20),
+            authorDisplayName: String(profile.displayName || profile.username || "Player").slice(0, 40),
+            authorAvatar: String(profile.avatar || "😀").slice(0, 8),
+            type: String(type).slice(0, 24), text: String(message).slice(0, 180),
+            gameKey: game ? gameKey(game).slice(0, 180) : "",
+            gameName: String(game?.name || "").slice(0, 80),
+            visibility: communityVisibility(profile), groupId: "", groupName: "",
+            likesCount: 0, commentsCount: 0, lastCommentId: "", lastDeletedCommentId: "",
+            deleting: false, legacyActivityId: activityRef.id,
+            createdAt: serverTimestamp(), updatedAt: serverTimestamp()
+        });
+    } catch (error) { console.warn("Could not save activity item:", error); }
+}
+
+async function openSocialFeed(focusPostId = "") {
     if (!currentUser || !profile) { openAuth("login"); return; }
-    const list = h("div", { class: "activity-feed" });
-    const status = h("p", { class: "muted", textContent: "Loading recent friend activity…" });
-    const loadMore = btn("Load more activity", () => { visibleCount += ACTIVITY_PAGE_SIZE; render(); }, "action small ghost");
-    let items = [];
-    let visibleCount = ACTIVITY_PAGE_SIZE;
-    const render = () => {
-        const shown = items.slice(0, visibleCount);
-        list.replaceChildren(...(shown.length ? shown.map(item => {
-            const game = allGames.find(entry => gameKey(entry) === item.gameKey);
+
+    const list = h("div", { class: "community-feed", "aria-live": "polite" });
+    const status = h("p", { class: "community-feed-loading", role: "status", textContent: "Loading community activity…" });
+    const composeType = h("select", { "aria-label": "Post type" },
+        h("option", { value: "post", textContent: "💬 Post" }),
+        h("option", { value: "recommendation", textContent: "🎮 Game recommendation" }),
+        h("option", { value: "review", textContent: "⭐ Game review" }));
+    const composeGame = h("input", { type: "search", maxLength: 120, placeholder: "Find a game to attach (optional)", "aria-label": "Search for an optional attached game" });
+    const gameSuggestions = h("div", { class: "community-game-suggestions" });
+    let selectedCommunityGame = null;
+    composeGame.addEventListener("input", () => {
+        selectedCommunityGame = null;
+        const search = composeGame.value.trim().toLowerCase();
+        if (!search) {
+            gameSuggestions.replaceChildren();
+            return;
+        }
+        const matches = allGames.filter(game => String(game.name || "").toLowerCase().includes(search)).slice(0, 8);
+        gameSuggestions.replaceChildren(...(matches.length ? matches.map(game => btn(`${icons[game.category] || "🎮"} ${game.name}`, () => {
+            selectedCommunityGame = game;
+            composeGame.value = game.name;
+            gameSuggestions.replaceChildren(h("span", { class: "chip sel", textContent: `Attached: ${game.name}` }),
+                btn("Remove", () => { selectedCommunityGame = null; composeGame.value = ""; gameSuggestions.replaceChildren(); }));
+        })) : [h("small", { class: "muted", textContent: "No loaded game matches that search." })]));
+    });
+    const composeText = h("textarea", { maxLength: 500, required: true, placeholder: "Share something with the community… (500 characters max)" });
+    const characterCount = h("small", { class: "muted", textContent: "0 / 500" });
+    const composeError = h("p", { class: "err", role: "alert" });
+    const composeSubmit = h("button", { class: "action small", type: "submit", textContent: "Share post" });
+    const compose = h("form", { class: "form community-compose", async onsubmit(event) {
+        event.preventDefault();
+        composeError.textContent = "";
+        const text = clean(composeText.value.trim()).slice(0, 500);
+        if (!text) {
+            composeError.textContent = "Write something before sharing your post.";
+            composeText.focus();
+            return;
+        }
+        composeSubmit.disabled = true;
+        const game = selectedCommunityGame;
+        try {
+            await addDoc(collection(db, "communityPosts"), {
+                ownerUid: currentUser.uid,
+                authorName: String(profile.username || "Player").slice(0, 20),
+                authorDisplayName: String(profile.displayName || profile.username || "Player").slice(0, 40),
+                authorAvatar: String(profile.avatar || "😀").slice(0, 8),
+                type: composeType.value, text,
+                gameKey: game ? gameKey(game).slice(0, 180) : "",
+                gameName: String(game?.name || "").slice(0, 80),
+                visibility: communityVisibility(profile), groupId: "", groupName: "",
+                likesCount: 0, commentsCount: 0, lastCommentId: "", lastDeletedCommentId: "",
+                deleting: false, legacyActivityId: "",
+                createdAt: serverTimestamp(), updatedAt: serverTimestamp()
+            });
+            composeText.value = "";
+            composeGame.value = "";
+            selectedCommunityGame = null;
+            gameSuggestions.replaceChildren();
+            characterCount.textContent = "0 / 500";
+            toast("Your post has been shared.");
+            await refreshFeed();
+        } catch (error) {
+            composeError.textContent = friendly(error);
+        } finally {
+            composeSubmit.disabled = false;
+        }
+    } },
+        h("strong", { textContent: "Share with the community" }),
+        h("div", { class: "row-btns", style: "margin:0" }, composeType, composeGame),
+        gameSuggestions,
+        composeText,
+        h("div", { class: "row-btns", style: "justify-content:space-between;margin:0" }, characterCount, composeSubmit),
+        composeError);
+    composeText.addEventListener("input", () => { characterCount.textContent = `${composeText.value.length} / 500`; });
+
+    const filterButtons = h("div", { class: "community-feed-filters", role: "group", "aria-label": "Filter activity" });
+    const loadMore = btn("Load more activity", async () => {
+        loadMore.disabled = true;
+        visibleCount += COMMUNITY_PAGE_SIZE;
+        sourceLimit += COMMUNITY_SOURCE_PAGE_SIZE;
+        friendLimit += 25;
+        groupLimit += 10;
+        if (publicHasMore) {
+            publicLimit += COMMUNITY_PAGE_SIZE;
+            subscribePublicPosts();
+        }
+        await loadFeedSources(activeFilter);
+        loadMore.disabled = false;
+        renderFeed();
+    }, "action small ghost");
+    let activeFilter = "all";
+    let visibleCount = COMMUNITY_PAGE_SIZE;
+    let sourceLimit = COMMUNITY_SOURCE_PAGE_SIZE;
+    let friendLimit = 25;
+    let groupLimit = 10;
+    let publicLimit = COMMUNITY_PAGE_SIZE;
+    let publicHasMore = false;
+    let sourceHasMore = false;
+    let sourcesLoading = true;
+    let publicItems = [];
+    let ownItems = [];
+    let friendItems = [];
+    let legacyItems = [];
+    let groupItems = [];
+    let publicUnsubscribe = null;
+    let sourceToken = 0;
+    let publicError = "";
+    const likedByMe = new Map();
+    const likeStateLoading = new Set();
+    const expandedComments = new Set();
+    const commentUnsubscribes = new Map();
+    let focused = false;
+
+    const filterUsesPublic = filter => ["all", "achievements", "recommendations"].includes(filter);
+    const filterUsesPeople = filter => ["all", "friends", "achievements", "recommendations"].includes(filter);
+
+    function stopComments() {
+        commentUnsubscribes.forEach(unsubscribe => unsubscribe());
+        commentUnsubscribes.clear();
+    }
+
+    function subscribePublicPosts() {
+        publicUnsubscribe?.();
+        publicUnsubscribe = null;
+        publicItems = [];
+        publicHasMore = false;
+        publicError = "";
+        if (!filterUsesPublic(activeFilter)) {
+            renderFeed();
+            return;
+        }
+        const feedQuery = query(collection(db, "communityPosts"), where("visibility", "==", "public"),
+            orderBy("createdAt", "desc"), limit(publicLimit));
+        publicUnsubscribe = onSnapshot(feedQuery, snapshot => {
+            publicItems = snapshot.docs.map(item => ({ id: item.id, ...item.data(), source: "community" }));
+            publicHasMore = snapshot.size === publicLimit;
+            renderFeed();
+        }, error => {
+            publicError = friendly(error);
+            console.error("Community feed listener failed:", error);
+            renderFeed();
+        });
+    }
+
+    async function loadFeedSources(filter) {
+        const token = ++sourceToken;
+        sourcesLoading = true;
+        sourceHasMore = false;
+        if (filterUsesPeople(filter)) {
+            ownItems = [];
+            friendItems = [];
+            legacyItems = [];
+        } else {
+            ownItems = [];
+            friendItems = [];
+            legacyItems = [];
+        }
+        groupItems = [];
+        renderFeed();
+        const errors = [];
+
+        if (filterUsesPeople(filter)) {
+            try {
+                const ownSnap = await getDocs(query(collection(db, "communityPosts"), where("ownerUid", "==", currentUser.uid),
+                    orderBy("createdAt", "desc"), limit(sourceLimit)));
+                if (token !== sourceToken) return;
+                ownItems = ownSnap.docs.map(item => ({ id: item.id, ...item.data(), source: "community" }));
+                if (ownSnap.size === sourceLimit) sourceHasMore = true;
+                if (focusPostId && !ownItems.some(item => item.id === focusPostId)) {
+                    const focusedPost = await getDoc(doc(db, "communityPosts", focusPostId));
+                    if (focusedPost.exists() && focusedPost.data().ownerUid === currentUser.uid) {
+                        ownItems.unshift({ id: focusedPost.id, ...focusedPost.data(), source: "community" });
+                    }
+                }
+            } catch (error) {
+                errors.push(error);
+                console.warn("Could not load your community posts:", error);
+            }
+
+            const friendIds = friends.map(friend => friend.uid);
+            await loadProfiles(friendIds);
+            const visibleFriends = friends.filter(friend => {
+                const friendProfile = profCache.get(friend.uid)?.data;
+                return friendProfile
+                    && friendProfile.profileVisibility !== "private"
+                    && friendProfile.activityVisibility !== "private"
+                    && !(profile.blocked || []).includes(friend.uid)
+                    && !(friendProfile.blocked || []).includes(currentUser.uid);
+            });
+            const selectedFriends = visibleFriends.slice(0, friendLimit);
+            sourceHasMore = sourceHasMore || visibleFriends.length > selectedFriends.length;
+            const friendResults = await Promise.all(selectedFriends.map(async friend => {
+                const friendProfile = profCache.get(friend.uid)?.data || {};
+                const root = [], legacy = [];
+                try {
+                    const snap = await getDocs(query(collection(db, "communityPosts"), where("ownerUid", "==", friend.uid),
+                        where("visibility", "in", ["public", "friends"]),
+                        orderBy("createdAt", "desc"), limit(sourceLimit)));
+                    root.push(...snap.docs.map(item => ({ id: item.id, ...item.data(), source: "community" })));
+                    if (snap.size === sourceLimit) sourceHasMore = true;
+                } catch (error) {
+                    errors.push(error);
+                    console.warn(`Could not load ${friendProfile.username || "a friend's"} community posts:`, error);
+                }
+                try {
+                    const snap = await getDocs(query(collection(db, "users", friend.uid, "activity"),
+                        orderBy("createdAt", "desc"), limit(sourceLimit)));
+                    legacy.push(...snap.docs.map(item => ({
+                        id: item.id, ...item.data(), source: "legacy", legacyId: item.id,
+                        authorName: friendProfile.username || "Friend", authorDisplayName: friendProfile.displayName || friendProfile.username || "Friend",
+                        authorAvatar: friendProfile.avatar || "🎮"
+                    })));
+                    if (snap.size === sourceLimit) sourceHasMore = true;
+                } catch (error) {
+                    errors.push(error);
+                    console.warn(`Could not load ${friendProfile.username || "a friend's"} activity:`, error);
+                }
+                return { root, legacy };
+            }));
+            if (token !== sourceToken) return;
+            friendItems = friendResults.flatMap(result => result.root);
+            legacyItems = friendResults.flatMap(result => result.legacy);
+        }
+
+        if (["all", "groups"].includes(filter)) {
+            try {
+                const groups = await loadMyGroups();
+                if (token !== sourceToken) return;
+                const selectedGroups = groups.slice(0, groupLimit);
+                sourceHasMore = sourceHasMore || groups.length > selectedGroups.length;
+                const groupResults = await Promise.all(selectedGroups.map(async group => {
+                    try {
+                        const snap = await getDocs(query(collection(db, "groups", group.id, "posts"),
+                            orderBy("createdAt", "desc"), limit(sourceLimit)));
+                        if (snap.size === sourceLimit) sourceHasMore = true;
+                        return snap.docs.map(item => ({ id: `group-${group.id}-${item.id}`, groupPostId: item.id,
+                            groupId: group.id, groupName: group.name || "Group", ownerUid: item.data().authorUid,
+                            authorName: item.data().authorName || "Player", text: item.data().text || "",
+                            type: "group", createdAt: item.data().createdAt, kind: item.data().kind, source: "group" }));
+                    } catch (error) {
+                        errors.push(error);
+                        console.warn(`Could not load activity for ${group.name || "a group"}:`, error);
+                        return [];
+                    }
+                }));
+                groupItems = groupResults.flat();
+                await loadProfiles(groupItems.map(item => item.ownerUid).filter(Boolean));
+                groupItems = groupItems.map(item => {
+                    const author = profCache.get(item.ownerUid)?.data || {};
+                    return { ...item, authorName: author.username || item.authorName,
+                        authorDisplayName: author.displayName || author.username || item.authorName,
+                        authorAvatar: author.avatar || "🎮" };
+                });
+            } catch (error) {
+                errors.push(error);
+                console.warn("Could not load group activity:", error);
+            }
+        }
+
+        if (token !== sourceToken) return;
+        sourcesLoading = false;
+        status.className = errors.length ? "err" : "muted";
+        status.textContent = errors.length
+            ? `Some activity could not be loaded. ${friendly(errors[0])}`
+            : "Showing recent community, friend, and group activity.";
+        renderFeed();
+    }
+
+    async function refreshFeed() {
+        await loadFeedSources(activeFilter);
+        renderFeed();
+    }
+
+    async function checkLikeStates(items) {
+        const missing = items.filter(item => item.source === "community" && !likedByMe.has(item.id) && !likeStateLoading.has(item.id));
+        if (!missing.length) return;
+        missing.forEach(item => likeStateLoading.add(item.id));
+        await Promise.all(missing.map(async item => {
+            try {
+                const snap = await getDoc(doc(db, "communityPosts", item.id, "likes", currentUser.uid));
+                likedByMe.set(item.id, snap.exists());
+            } catch (error) {
+                likedByMe.set(item.id, null);
+                console.warn("Could not load your like state:", error);
+            } finally {
+                likeStateLoading.delete(item.id);
+            }
+        }));
+        renderFeed();
+    }
+
+    async function togglePostLike(item, button) {
+        if (!currentUser) { openAuth("login"); return; }
+        if (button) button.disabled = true;
+        const postRef = doc(db, "communityPosts", item.id);
+        const likeRef = doc(db, "communityPosts", item.id, "likes", currentUser.uid);
+        try {
+            const liked = await runTransaction(db, async transaction => {
+                const [postSnap, likeSnap] = await Promise.all([transaction.get(postRef), transaction.get(likeRef)]);
+                if (!postSnap.exists() || postSnap.data().deleting) throw new Error("This post is no longer available.");
+                const post = postSnap.data();
+                if (post.ownerUid === currentUser.uid && !likeSnap.exists()) throw new Error("You can't like your own post.");
+                if (likeSnap.exists()) {
+                    transaction.delete(likeRef);
+                    transaction.update(postRef, { likesCount: Math.max(0, Number(post.likesCount) - 1), updatedAt: serverTimestamp() });
+                    return false;
+                }
+                transaction.set(likeRef, { uid: currentUser.uid, createdAt: serverTimestamp() });
+                transaction.update(postRef, { likesCount: (Number(post.likesCount) || 0) + 1, updatedAt: serverTimestamp() });
+                return true;
+            });
+            likedByMe.set(item.id, liked);
+            item.likesCount = Math.max(0, (Number(item.likesCount) || 0) + (liked ? 1 : -1));
+            renderFeed();
+            if (liked && item.ownerUid !== currentUser.uid) {
+                addUserNotification(item.ownerUid, {
+                    type: "post_like", actorUid: currentUser.uid, actorName: profile.username,
+                    body: "liked your community post", postId: item.id,
+                    notificationId: `post_like_${item.id}_${currentUser.uid}`
+                }).catch(error => console.warn("Post-like notification failed:", error));
+            }
+        } catch (error) {
+            toast(friendly(error));
+        } finally {
+            if (button?.isConnected) button.disabled = false;
+        }
+    }
+
+    async function deleteComment(item, comment) {
+        const postRef = doc(db, "communityPosts", item.id);
+        const commentRef = doc(db, "communityPosts", item.id, "comments", comment.id);
+        try {
+            await runTransaction(db, async transaction => {
+                const [postSnap, commentSnap] = await Promise.all([transaction.get(postRef), transaction.get(commentRef)]);
+                if (!postSnap.exists() || !commentSnap.exists()) return;
+                const post = postSnap.data();
+                if (commentSnap.data().authorUid !== currentUser.uid) throw new Error("You can only delete your own comments.");
+                transaction.delete(commentRef);
+                transaction.update(postRef, {
+                    commentsCount: Math.max(0, (Number(post.commentsCount) || 0) - 1),
+                    lastDeletedCommentId: comment.id, updatedAt: serverTimestamp()
+                });
+            });
+        } catch (error) { toast(friendly(error)); }
+    }
+
+    function commentPanel(item) {
+        const panel = h("section", { class: "community-comments", "aria-label": "Comments" });
+        const comments = h("div", { class: "muted", textContent: "Loading comments…" });
+        const input = h("textarea", { maxLength: 500, placeholder: "Write a comment…", "aria-label": "Write a comment" });
+        const errorMessage = h("p", { class: "err", role: "alert" });
+        const submit = h("button", { class: "action small", type: "submit", textContent: "Comment" });
+        const form = h("form", { class: "community-comment-form", onsubmit: async event => {
+            event.preventDefault();
+            errorMessage.textContent = "";
+            const text = clean(input.value.trim()).slice(0, 500);
+            if (!text) {
+                errorMessage.textContent = "Comments can't be empty.";
+                input.focus();
+                return;
+            }
+            submit.disabled = true;
+            const postRef = doc(db, "communityPosts", item.id);
+            const commentRef = doc(collection(db, "communityPosts", item.id, "comments"));
+            try {
+                await runTransaction(db, async transaction => {
+                    const postSnap = await transaction.get(postRef);
+                    if (!postSnap.exists() || postSnap.data().deleting) throw new Error("This post is no longer available.");
+                    transaction.set(commentRef, {
+                        authorUid: currentUser.uid,
+                        authorName: String(profile.username || "Player").slice(0, 20),
+                        authorDisplayName: String(profile.displayName || profile.username || "Player").slice(0, 40),
+                        authorAvatar: String(profile.avatar || "😀").slice(0, 8),
+                        text, createdAt: serverTimestamp()
+                    });
+                    transaction.update(postRef, {
+                        commentsCount: (Number(postSnap.data().commentsCount) || 0) + 1,
+                        lastCommentId: commentRef.id, updatedAt: serverTimestamp()
+                    });
+                });
+                input.value = "";
+                if (item.ownerUid !== currentUser.uid) {
+                    addUserNotification(item.ownerUid, {
+                        type: "post_comment", actorUid: currentUser.uid, actorName: profile.username,
+                        body: "commented on your community post", postId: item.id, commentId: commentRef.id,
+                        notificationId: `post_comment_${commentRef.id}_${currentUser.uid}`
+                    }).catch(error => console.warn("Post-comment notification failed:", error));
+                }
+            } catch (error) {
+                errorMessage.textContent = friendly(error);
+            } finally {
+                submit.disabled = false;
+            }
+        } }, input, submit);
+        panel.append(comments, currentUser ? form : h("p", { class: "muted", textContent: "Log in to comment." }), errorMessage);
+
+        const commentsQuery = query(collection(db, "communityPosts", item.id, "comments"), orderBy("createdAt", "desc"), limit(50));
+        const unsubscribe = onSnapshot(commentsQuery, snapshot => {
+            const rows = snapshot.docs.map(comment => ({ id: comment.id, ...comment.data() }));
+            comments.className = rows.length ? "" : "muted";
+            comments.replaceChildren(...(rows.length ? rows.map(comment => {
+                const author = h("button", { type: "button", class: "link", textContent: comment.authorDisplayName || comment.authorName || "Player", onclick: () => openProfile(comment.authorUid) });
+                const commentRow = h("article", { class: "community-comment" },
+                    h("button", { type: "button", class: "community-comment-avatar", "aria-label": `View ${comment.authorName || "player"}'s profile`, textContent: comment.authorAvatar || "😀", onclick: () => openProfile(comment.authorUid) }),
+                    h("div", { class: "community-comment-content" }, author,
+                        h("small", { textContent: ` @${comment.authorName || "player"} · ${activityTime(comment)}` }),
+                        h("p", { textContent: clean(comment.text || "") })),
+                    comment.authorUid === currentUser?.uid ? btn("Delete", () => deleteComment(item, comment), "action small ghost") : null);
+                return commentRow;
+            }) : [h("p", { class: "muted", textContent: "No comments yet. Be the first to join the conversation." })]));
+            if (Number(item.commentsCount) > rows.length && rows.length === 50) {
+                comments.append(h("small", { class: "muted", textContent: "Showing the latest 50 comments." }));
+            }
+        }, error => {
+            comments.className = "err";
+            comments.textContent = `Comments unavailable: ${friendly(error)}`;
+            console.error("Community comments listener failed:", error);
+        });
+        commentUnsubscribes.set(item.id, unsubscribe);
+        return panel;
+    }
+
+    async function clearCommunitySubcollection(postId, childCollection) {
+        const children = collection(db, "communityPosts", postId, childCollection);
+        while (true) {
+            const snapshot = await getDocs(query(children, limit(400)));
+            if (snapshot.empty) return;
+            const batch = writeBatch(db);
+            snapshot.docs.forEach(child => batch.delete(child.ref));
+            await batch.commit();
+        }
+    }
+
+    async function deleteCommunityPost(item) {
+        const postRef = doc(db, "communityPosts", item.id);
+        if (!confirm(item.deleting ? "Continue deleting this post and its comments?" : "Delete this post and its comments?")) return;
+        try {
+            if (!item.deleting) {
+                await updateDoc(postRef, { deleting: true, updatedAt: serverTimestamp() });
+                item.deleting = true;
+                renderFeed();
+            }
+            await clearCommunitySubcollection(item.id, "likes");
+            await clearCommunitySubcollection(item.id, "comments");
+            await deleteDoc(postRef);
+            toast("Post deleted.");
+            await refreshFeed();
+        } catch (error) {
+            toast(`Post cleanup is incomplete: ${friendly(error)}. You can retry deleting it.`);
+        }
+    }
+
+    function communityCard(item) {
+        const isCommunityPost = item.source === "community";
+        const ownPost = isCommunityPost && item.ownerUid === currentUser.uid
+            && ["post", "recommendation", "review"].includes(item.type);
+        const authorName = item.authorName || "Player";
+        const displayName = item.authorDisplayName || authorName;
+        const typeLabel = item.type === "group" ? `${item.groupName || "Group"} · ${item.kind === "announcement" ? "Announcement" : "Discussion"}` : communityPostType(item.type);
+        const header = h("div", { class: "community-post-head" },
+            h("button", { type: "button", class: "community-avatar-link", textContent: item.authorAvatar || "🎮", "aria-label": `View ${authorName}'s profile`, onclick: () => openProfile(item.ownerUid) }),
+            h("div", { class: "community-post-author" },
+                h("button", { type: "button", textContent: displayName, onclick: () => openProfile(item.ownerUid) }),
+                h("small", { textContent: `@${authorName}` }),
+                h("time", { dateTime: item.createdAt?.toDate?.().toISOString?.() || "", textContent: activityTime(item) })),
+            h("span", { class: "community-post-type", textContent: typeLabel }));
+        const body = h("p", { class: "community-post-body", textContent: clean(item.text || item.message || "shared an update") });
+        const card = h("article", { class: "community-post", id: `community-post-${item.id}` }, header, body);
+        if (item.gameName) {
+            const game = allGames.find(candidate => gameKey(candidate) === item.gameKey || candidate.name === item.gameName);
+            card.append(h("div", { class: "community-game" },
+                h("span", { "aria-hidden": "true", textContent: "🎮" }),
+                h("div", {}, h("strong", { textContent: item.gameName }), h("small", { textContent: item.type === "review" ? "Attached game · review" : item.type === "recommendation" ? "Recommended game" : "Attached game" })),
+                game ? btn("▶ Play", () => launchGame(game), "action small") : h("small", { class: "muted", textContent: "Not in loaded catalogs" })));
+        }
+
+        if (isCommunityPost) {
+            const liked = likedByMe.get(item.id);
+            const likeButton = btn(`${liked === true ? "♥ Liked" : "♡ Like"} · ${Number(item.likesCount) || 0}`,
+                () => togglePostLike(item, likeButton), `action small${liked === true ? "" : " ghost"}`);
+            likeButton.setAttribute("aria-pressed", String(liked === true));
+            likeButton.setAttribute("aria-label", `${liked === true ? "Unlike" : "Like"} this post, ${Number(item.likesCount) || 0} likes`);
+            likeButton.disabled = !!item.deleting || item.ownerUid === currentUser.uid && liked !== true;
+            const commentButton = btn(`💬 ${Number(item.commentsCount) || 0} comments`, () => {
+                if (expandedComments.has(item.id)) expandedComments.delete(item.id);
+                else expandedComments.add(item.id);
+                renderFeed();
+            });
+            commentButton.disabled = !!item.deleting;
+            card.append(h("div", { class: "community-post-actions" }, likeButton, commentButton));
+            if (ownPost) {
+                const edit = btn("Edit", () => {
+                    const input = h("textarea", { maxLength: 500, required: true, value: item.text || "" });
+                    const error = h("p", { class: "err" });
+                    const save = h("button", { class: "action small", type: "submit", textContent: "Save changes" });
+                    const editor = h("form", { class: "community-compose", onsubmit: async event => {
+                        event.preventDefault();
+                        const text = clean(input.value.trim()).slice(0, 500);
+                        if (!text) { error.textContent = "A post can't be empty."; return; }
+                        save.disabled = true;
+                        try {
+                            await updateDoc(doc(db, "communityPosts", item.id), { text, updatedAt: serverTimestamp() });
+                            await refreshFeed();
+                        } catch (ex) { error.textContent = friendly(ex); }
+                        finally { save.disabled = false; }
+                    } }, input, error, h("div", { class: "row-btns" }, save, btn("Cancel", renderFeed)));
+                    body.replaceWith(editor);
+                    input.focus();
+                });
+                edit.disabled = !!item.deleting;
+                card.append(h("div", { class: "community-post-tools" }, edit,
+                    btn(item.deleting ? "Finish deleting" : "Delete", () => deleteCommunityPost(item), "action small danger")));
+            }
+            if (expandedComments.has(item.id)) card.append(commentPanel(item));
+        } else if (item.source === "legacy") {
             const reactions = ["❤️", "🔥", "👏"].map(emoji => btn(emoji, async () => {
-                if (!currentUser) { openAuth("login"); return; }
-                const reactionRef = doc(db, "users", item.ownerUid, "activity", item.id, "reactions", currentUser.uid);
+                const reactionRef = doc(db, "users", item.ownerUid, "activity", item.legacyId, "reactions", currentUser.uid);
                 try {
                     const previous = await getDoc(reactionRef);
                     if (previous.exists() && previous.data().emoji === emoji) await deleteDoc(reactionRef);
                     else await setDoc(reactionRef, { uid: currentUser.uid, emoji, createdAt: serverTimestamp() });
                     toast("Reaction saved.");
-                } catch (ex) { toast(friendly(ex)); }
-            }, "action small ghost"));
-            return h("article", { class: "activity-card" },
-                h("span", { class: "activity-avatar", textContent: item.avatar || "🎮", "aria-hidden": "true" }),
-                h("div", { class: "activity-content" },
-                    h("b", { textContent: item.username || "Friend" }),
-                    h("p", { textContent: String(item.message || "shared an update").slice(0, 180) }),
-                    h("time", { textContent: activityTime(item) }),
-                    game ? h("div", { class: "row-btns" }, btn("▶ Play", () => launchGame(game), "action small")) : null,
-                    h("div", { class: "row-btns" }, reactions)));
-        }) : [h("p", { class: "muted", textContent: "No recent friend activity yet. Playing a game or completing a challenge will add updates when activity sharing is enabled." })]));
-        loadMore.hidden = visibleCount >= items.length;
+                } catch (error) { toast(friendly(error)); }
+            }));
+            card.append(h("div", { class: "community-post-actions" }, ...reactions));
+        } else if (item.source === "group") {
+            card.append(h("div", { class: "community-post-actions" }, btn("Open group", () => openGroupDetails(item.groupId))));
+        }
+        return card;
+    }
+
+    function getFeedItems() {
+        const rootItems = [
+            ...(filterUsesPublic(activeFilter) ? publicItems : []),
+            ...ownItems, ...friendItems
+        ];
+        const uniqueRoot = [...new Map(rootItems.map(item => [item.id, item])).values()];
+        const pairedLegacy = new Set(uniqueRoot.filter(item => item.legacyActivityId)
+            .map(item => `${item.ownerUid}:${item.legacyActivityId}`));
+        const availableLegacy = legacyItems.filter(item => !pairedLegacy.has(`${item.ownerUid}:${item.legacyId}`));
+        let items = [...uniqueRoot, ...availableLegacy, ...groupItems];
+        if (activeFilter === "friends") items = [...ownItems, ...friendItems, ...availableLegacy];
+        if (activeFilter === "achievements") items = items.filter(item => item.type === "achievement");
+        if (activeFilter === "recommendations") items = items.filter(item => item.type === "recommendation");
+        if (activeFilter === "groups") items = groupItems;
+        return [...new Map(items.map(item => [`${item.source}:${item.id}`, item])).values()]
+            .sort((a, b) => (b.createdAt?.toMillis?.() || 0) - (a.createdAt?.toMillis?.() || 0));
+    }
+
+    function renderFeed() {
+        stopComments();
+        const items = getFeedItems();
+        const focusedIndex = focusPostId ? items.findIndex(item => item.id === focusPostId) : -1;
+        const shown = items.slice(0, Math.max(visibleCount, focusedIndex + 1));
+        list.replaceChildren(...(shown.length ? shown.map(communityCard) : []));
+        if (sourcesLoading && !shown.length && !publicError) {
+            status.className = "community-feed-loading";
+            status.textContent = "Loading community activity…";
+        } else if (publicError && !shown.length) {
+            status.className = "err";
+            status.textContent = `Activity feed unavailable: ${publicError}`;
+        } else if (!sourcesLoading && !shown.length) {
+            status.className = "muted";
+            status.textContent = activeFilter === "groups" ? "No group discussions yet. Join or open a group to get the conversation started."
+                : activeFilter === "friends" ? "No recent friend activity yet. Add friends or share a post to get started."
+                : activeFilter === "achievements" ? "No shared achievements yet."
+                : activeFilter === "recommendations" ? "No game recommendations yet."
+                : "No community activity yet. Share the first post!";
+        } else if (!sourcesLoading) {
+            status.className = publicError ? "err" : "muted";
+            status.textContent = publicError ? `Some public activity could not be loaded: ${publicError}`
+                : "Recent posts, friend updates, achievements, and group discussions.";
+        }
+        loadMore.hidden = !(visibleCount < items.length || publicHasMore || sourceHasMore);
+        if (shown.length) checkLikeStates(shown);
+        if (focusPostId && !focused) {
+            const target = shown.find(item => item.id === focusPostId);
+            if (target) {
+                focused = true;
+                requestAnimationFrame(() => document.getElementById(`community-post-${target.id}`)?.scrollIntoView({ block: "center", behavior: "smooth" }));
+            }
+        }
+    }
+
+    function selectFilter(filter) {
+        activeFilter = filter;
+        visibleCount = COMMUNITY_PAGE_SIZE;
+        sourceLimit = COMMUNITY_SOURCE_PAGE_SIZE;
+        friendLimit = 25;
+        groupLimit = 10;
+        publicLimit = COMMUNITY_PAGE_SIZE;
+        filterButtons.replaceChildren(...COMMUNITY_FILTERS.map(option => h("button", {
+            type: "button", class: `chip${option.id === activeFilter ? " sel" : ""}`,
+            textContent: option.label, "aria-pressed": String(option.id === activeFilter),
+            onclick: () => selectFilter(option.id)
+        })));
+        subscribePublicPosts();
+        loadFeedSources(activeFilter);
+    }
+
+    openModal(h("h2", { textContent: "📰 Community activity" }),
+        h("p", { class: "muted", textContent: "Share a post, recommend or review a game, and keep up with friends and groups. Activity visibility follows your profile settings." }),
+        compose, filterButtons, status, list, loadMore);
+    modalCleanup = () => {
+        sourceToken++;
+        publicUnsubscribe?.();
+        publicUnsubscribe = null;
+        stopComments();
     };
-    openModal(h("h2", { textContent: "📰 Friends activity" }),
-        h("p", { class: "muted", textContent: "Recent activity from up to five friends is shown here. Each player can disable sharing in profile settings. Reactions are lightweight and removable." }),
-        status, list, loadMore);
-    try {
-        const visibleFriends = friends.filter(friend => !(profile.blocked || []).includes(friend.uid)
-            && !(profCache.get(friend.uid)?.data?.blocked || []).includes(currentUser.uid)
-            && profCache.get(friend.uid)?.data?.profileVisibility !== "private").slice(0, 5);
-        const results = await Promise.all(visibleFriends.map(async friend => {
-            const snap = await getDocs(query(collection(db, "users", friend.uid, "activity"), orderBy("createdAt", "desc"), limit(10)));
-            const data = profCache.get(friend.uid)?.data || {};
-            return snap.docs.map(item => ({ id: item.id, ...item.data(), username: data.username || "Friend", avatar: data.avatar || "🎮" }));
-        }));
-        items = results.flat().sort((a, b) => (b.createdAt?.toMillis?.() || 0) - (a.createdAt?.toMillis?.() || 0));
-        status.remove(); render();
-    } catch (ex) { status.textContent = `Activity feed unavailable: ${friendly(ex)}`; }
+    selectFilter("all");
 }
 
 function eventDateValue(value) {

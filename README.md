@@ -23,6 +23,7 @@ A browser-based game library and gaming community. Browse and launch games, buil
 
 ### 🌐 Social Features
 - Add friends and view their activity.
+- Share posts, game recommendations, and reviews in the community activity feed; like and comment on posts.
 - Send direct messages.
 - Create and join public or private groups.
 - Create, organize, and share game collections.
@@ -118,12 +119,12 @@ To configure your own deployment:
 5. Add your local and deployed domains to Firebase Authentication's authorized domains.
 6. Review and deploy the Firestore rules in `firestore.rules`.
 
-The repository's `firebase.json` configures the Firestore rules file.
+The repository's `firebase.json` configures the Firestore rules and composite indexes. Community posts live in `communityPosts/{postId}`; likes are stored at `communityPosts/{postId}/likes/{uid}` and comments at `communityPosts/{postId}/comments/{commentId}`. Friend and group activity continues to use the existing `users/{uid}/activity` and `groups/{groupId}/posts` paths.
 
 With the Firebase CLI installed and authenticated, deploy the rules using:
 
 ```bash
-firebase deploy --only firestore:rules --project bobby-ef549
+firebase deploy --only firestore:rules,firestore:indexes --project bobby-ef549
 ```
 
 If you use a different Firebase project, replace `bobby-ef549` with your project ID.
@@ -146,6 +147,7 @@ The app is designed as a static website and can be hosted on a static web host t
 |---|---|
 | `index.html` | Main application, interface, and client-side logic |
 | `firestore.rules` | Cloud Firestore security rules |
+| `firestore.indexes.json` | Composite indexes for community feed queries |
 | `firebase.json` | Firebase CLI configuration |
 | `manifest.json` | Installable web app metadata |
 | `sw.js` | Service worker and app-shell caching |

@@ -24,6 +24,10 @@ service cloud.firestore {
       return /databases/$(database)/documents/users/$(uid);
     }
 
+    function communityPostPath(postId) {
+      return /databases/$(database)/documents/communityPosts/$(postId);
+    }
+
     function eventProgressPath(uid, eventId) {
       return /databases/$(database)/documents/users/$(uid)/eventProgress/$(eventId);
     }
@@ -118,6 +122,21 @@ service cloud.firestore {
         itemId is string
         && validCosmeticId(itemId)
         && exists(/databases/$(database)/documents/users/$(uid)/inventory/$(itemId))
+      );
+    }
+
+    function canReadCommunityPost(postId) {
+      let post = get(communityPostPath(postId)).data;
+      let author = get(userPath(post.ownerUid)).data;
+      let viewer = get(userPath(request.auth.uid)).data;
+      return signedIn() && (
+        post.ownerUid == request.auth.uid
+        || post.visibility == 'public'
+        || post.visibility == 'friends'
+          && friendsWith(post.ownerUid, request.auth.uid)
+          && author.get('profileVisibility', 'public') != 'private'
+          && !(request.auth.uid in author.get('blocked', []))
+          && !(post.ownerUid in viewer.get('blocked', []))
       );
     }
 
@@ -381,14 +400,14 @@ service cloud.firestore {
 
         allow create: if signedIn()
           && request.resource.data.keys().hasOnly([
-            'type', 'actorUid', 'actorName', 'body', 'gameKey', 'gameName', 'commentId', 'challengeId', 'createdAt', 'read'
+            'type', 'actorUid', 'actorName', 'body', 'gameKey', 'gameName', 'commentId', 'challengeId', 'postId', 'createdAt', 'read'
           ])
           && request.resource.data.keys().hasAll(['type', 'actorUid', 'actorName', 'body', 'gameKey', 'gameName', 'createdAt', 'read'])
           && request.resource.data.actorUid == request.auth.uid
           && request.resource.data.actorName == get(/databases/$(database)/documents/users/$(request.auth.uid)).data.username
           && request.resource.data.type in [
             'achievement', 'level_up', 'friend_request', 'friend_accepted', 'message',
-            'game_invite', 'game_invite_opened', 'profile_comment', 'challenge'
+            'game_invite', 'game_invite_opened', 'profile_comment', 'challenge', 'post_like', 'post_comment'
           ]
           && request.resource.data.body is string
           && request.resource.data.body.size() <= 180
@@ -427,6 +446,27 @@ service cloud.firestore {
               && get(/databases/$(database)/documents/users/$(uid)/comments/$(request.resource.data.commentId)).data.authorUid == request.auth.uid
             )
             || (
+              request.resource.data.type == 'post_like'
+              && request.resource.data.get('postId', '') is string
+              && request.resource.data.postId.size() > 0
+              && uid != request.auth.uid
+              && exists(communityPostPath(request.resource.data.postId))
+              && get(communityPostPath(request.resource.data.postId)).data.ownerUid == uid
+              && exists(/databases/$(database)/documents/communityPosts/$(request.resource.data.postId)/likes/$(request.auth.uid))
+            )
+            || (
+              request.resource.data.type == 'post_comment'
+              && request.resource.data.get('postId', '') is string
+              && request.resource.data.postId.size() > 0
+              && request.resource.data.get('commentId', '') is string
+              && request.resource.data.commentId.size() > 0
+              && uid != request.auth.uid
+              && exists(communityPostPath(request.resource.data.postId))
+              && get(communityPostPath(request.resource.data.postId)).data.ownerUid == uid
+              && exists(/databases/$(database)/documents/communityPosts/$(request.resource.data.postId)/comments/$(request.resource.data.commentId))
+              && get(/databases/$(database)/documents/communityPosts/$(request.resource.data.postId)/comments/$(request.resource.data.commentId)).data.authorUid == request.auth.uid
+            )
+            || (
               request.resource.data.type == 'challenge'
               && request.resource.data.get('challengeId', '') is string
               && request.resource.data.challengeId.size() > 0
@@ -446,6 +486,204 @@ service cloud.firestore {
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['read'])
           && request.resource.data.read == true;
         allow delete: if false;
+      }
+    }
+
+    // Community posts keep likes and comments in per-post subcollections. Counter changes
+    // must be atomic with the matching child-document write to prevent duplicate/tampered counts.
+    match /communityPosts/{postId} {
+      function validLikeCountChange() {
+        let likePath = /databases/$(database)/documents/communityPosts/$(postId)/likes/$(request.auth.uid);
+        return signedIn()
+          && resource.data.get('deleting', false) == false
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['likesCount', 'updatedAt'])
+          && request.resource.data.updatedAt == request.time
+          && (
+            request.resource.data.likesCount == resource.data.likesCount + 1
+              && !exists(likePath)
+              && existsAfter(likePath)
+              && getAfter(likePath).data.uid == request.auth.uid
+              && getAfter(likePath).data.createdAt == request.time
+            || request.resource.data.likesCount == resource.data.likesCount - 1
+              && resource.data.likesCount > 0
+              && exists(likePath)
+              && !existsAfter(likePath)
+              && get(likePath).data.uid == request.auth.uid
+          );
+      }
+
+      function validCommentCountChange() {
+        let commentId = request.resource.data.lastCommentId;
+        let commentPath = /databases/$(database)/documents/communityPosts/$(postId)/comments/$(commentId);
+        let deletedCommentId = request.resource.data.lastDeletedCommentId;
+        let deletedCommentPath = /databases/$(database)/documents/communityPosts/$(postId)/comments/$(deletedCommentId);
+        return signedIn()
+          && resource.data.get('deleting', false) == false
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+            'commentsCount', 'lastCommentId', 'lastDeletedCommentId', 'updatedAt'
+          ])
+          && request.resource.data.updatedAt == request.time
+          && (
+            request.resource.data.commentsCount == resource.data.commentsCount + 1
+              && commentId is string
+              && commentId.size() > 0
+              && request.resource.data.lastDeletedCommentId == resource.data.lastDeletedCommentId
+              && !exists(commentPath)
+              && existsAfter(commentPath)
+              && getAfter(commentPath).data.authorUid == request.auth.uid
+              && getAfter(commentPath).data.createdAt == request.time
+            || request.resource.data.commentsCount == resource.data.commentsCount - 1
+              && resource.data.commentsCount > 0
+              && deletedCommentId is string
+              && deletedCommentId.size() > 0
+              && request.resource.data.lastCommentId == resource.data.lastCommentId
+              && exists(deletedCommentPath)
+              && !existsAfter(deletedCommentPath)
+              && (
+                get(deletedCommentPath).data.authorUid == request.auth.uid
+                || resource.data.ownerUid == request.auth.uid
+              )
+          );
+      }
+
+      allow read: if signedIn() && (
+        resource.data.ownerUid == request.auth.uid
+        || resource.data.visibility == 'public'
+        || resource.data.visibility == 'friends'
+          && friendsWith(resource.data.ownerUid, request.auth.uid)
+          && get(userPath(resource.data.ownerUid)).data.get('profileVisibility', 'public') != 'private'
+          && !(request.auth.uid in get(userPath(resource.data.ownerUid)).data.get('blocked', []))
+          && !(resource.data.ownerUid in get(userPath(request.auth.uid)).data.get('blocked', []))
+      );
+
+      allow create: if signedIn()
+        && request.resource.data.keys().hasOnly([
+          'ownerUid', 'authorName', 'authorDisplayName', 'authorAvatar', 'type', 'text', 'gameKey', 'gameName',
+          'visibility', 'groupId', 'groupName', 'likesCount', 'commentsCount', 'lastCommentId',
+          'lastDeletedCommentId', 'deleting', 'legacyActivityId', 'createdAt', 'updatedAt'
+        ])
+        && request.resource.data.keys().hasAll([
+          'ownerUid', 'authorName', 'authorDisplayName', 'authorAvatar', 'type', 'text', 'gameKey', 'gameName',
+          'visibility', 'groupId', 'groupName', 'likesCount', 'commentsCount', 'lastCommentId',
+          'lastDeletedCommentId', 'deleting', 'legacyActivityId', 'createdAt', 'updatedAt'
+        ])
+        && request.resource.data.ownerUid == request.auth.uid
+        && request.resource.data.authorName == get(userPath(request.auth.uid)).data.username
+        && request.resource.data.authorDisplayName == get(userPath(request.auth.uid)).data.get('displayName', get(userPath(request.auth.uid)).data.username)
+        && request.resource.data.authorAvatar == get(userPath(request.auth.uid)).data.get('avatar', '😀')
+        && request.resource.data.authorAvatar is string
+        && request.resource.data.authorAvatar.size() <= 8
+        && request.resource.data.type in ['post', 'recommendation', 'review', 'play', 'achievement', 'challenge', 'collection']
+        && request.resource.data.text is string
+        && request.resource.data.text.size() >= 1
+        && request.resource.data.text.size() <= 500
+        && request.resource.data.gameKey is string
+        && request.resource.data.gameKey.size() <= 180
+        && request.resource.data.gameName is string
+        && request.resource.data.gameName.size() <= 80
+        && request.resource.data.visibility in ['public', 'friends', 'private']
+        && (
+          request.resource.data.visibility == 'private'
+            && (get(userPath(request.auth.uid)).data.get('activityVisibility', 'friends') == 'private'
+              || get(userPath(request.auth.uid)).data.get('profileVisibility', 'public') == 'private')
+          || request.resource.data.visibility == 'friends'
+            && get(userPath(request.auth.uid)).data.get('activityVisibility', 'friends') != 'private'
+            && get(userPath(request.auth.uid)).data.get('profileVisibility', 'public') != 'private'
+          || request.resource.data.visibility == 'public'
+            && get(userPath(request.auth.uid)).data.get('activityVisibility', 'friends') == 'public'
+            && get(userPath(request.auth.uid)).data.get('profileVisibility', 'public') == 'public'
+        )
+        && request.resource.data.groupId is string
+        && request.resource.data.groupId.size() <= 128
+        && request.resource.data.groupName is string
+        && request.resource.data.groupName.size() <= 80
+        && request.resource.data.likesCount == 0
+        && request.resource.data.commentsCount == 0
+        && request.resource.data.lastCommentId == ''
+        && request.resource.data.lastDeletedCommentId == ''
+        && request.resource.data.deleting == false
+        && request.resource.data.legacyActivityId is string
+        && request.resource.data.legacyActivityId.size() <= 128
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.updatedAt == request.time;
+
+      allow update: if signedIn() && (
+        request.auth.uid == resource.data.ownerUid
+          && resource.data.type in ['post', 'recommendation', 'review']
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['text', 'gameKey', 'gameName', 'updatedAt'])
+          && request.resource.data.text is string
+          && request.resource.data.text.size() >= 1
+          && request.resource.data.text.size() <= 500
+          && request.resource.data.gameKey is string
+          && request.resource.data.gameKey.size() <= 180
+          && request.resource.data.gameName is string
+          && request.resource.data.gameName.size() <= 80
+          && request.resource.data.updatedAt == request.time
+        || validLikeCountChange()
+        || validCommentCountChange()
+        || request.auth.uid == resource.data.ownerUid
+          && resource.data.type in ['post', 'recommendation', 'review']
+          && resource.data.get('deleting', false) == false
+          && request.resource.data.deleting == true
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['deleting', 'updatedAt'])
+          && request.resource.data.updatedAt == request.time
+      );
+
+      allow delete: if signedIn()
+        && request.auth.uid == resource.data.ownerUid
+        && resource.data.type in ['post', 'recommendation', 'review'];
+
+      match /likes/{uid} {
+        allow read: if canReadCommunityPost(postId);
+        allow create: if signedIn()
+          && request.auth.uid == uid
+          && request.resource.data.keys().hasOnly(['uid', 'createdAt'])
+          && request.resource.data.keys().hasAll(['uid', 'createdAt'])
+          && request.resource.data.uid == uid
+          && request.resource.data.createdAt == request.time
+          && canReadCommunityPost(postId)
+          && get(communityPostPath(postId)).data.ownerUid != uid
+          && get(communityPostPath(postId)).data.get('deleting', false) == false
+          && getAfter(communityPostPath(postId)).data.likesCount == get(communityPostPath(postId)).data.likesCount + 1;
+        allow update: if false;
+        allow delete: if signedIn() && (
+          request.auth.uid == uid
+            && canReadCommunityPost(postId)
+            && getAfter(communityPostPath(postId)).data.likesCount == get(communityPostPath(postId)).data.likesCount - 1
+          || get(communityPostPath(postId)).data.ownerUid == request.auth.uid
+            && get(communityPostPath(postId)).data.get('deleting', false) == true
+        );
+      }
+
+      match /comments/{commentId} {
+        allow read: if canReadCommunityPost(postId);
+        allow create: if signedIn()
+          && request.resource.data.keys().hasOnly(['authorUid', 'authorName', 'authorDisplayName', 'authorAvatar', 'text', 'createdAt'])
+          && request.resource.data.keys().hasAll(['authorUid', 'authorName', 'authorDisplayName', 'authorAvatar', 'text', 'createdAt'])
+          && request.resource.data.authorUid == request.auth.uid
+          && request.resource.data.authorName == get(userPath(request.auth.uid)).data.username
+          && request.resource.data.authorDisplayName == get(userPath(request.auth.uid)).data.get('displayName', get(userPath(request.auth.uid)).data.username)
+          && request.resource.data.authorAvatar == get(userPath(request.auth.uid)).data.get('avatar', '😀')
+          && request.resource.data.authorAvatar is string
+          && request.resource.data.authorAvatar.size() <= 8
+          && request.resource.data.text is string
+          && request.resource.data.text.size() >= 1
+          && request.resource.data.text.size() <= 500
+          && request.resource.data.text.matches('.*\\S.*')
+          && request.resource.data.createdAt == request.time
+          && canReadCommunityPost(postId)
+          && get(communityPostPath(postId)).data.get('deleting', false) == false
+          && getAfter(communityPostPath(postId)).data.commentsCount == get(communityPostPath(postId)).data.commentsCount + 1
+          && getAfter(communityPostPath(postId)).data.lastCommentId == commentId;
+        allow update: if false;
+        allow delete: if signedIn() && (
+          request.auth.uid == resource.data.authorUid
+            && canReadCommunityPost(postId)
+            && getAfter(communityPostPath(postId)).data.commentsCount == get(communityPostPath(postId)).data.commentsCount - 1
+            && getAfter(communityPostPath(postId)).data.lastDeletedCommentId == commentId
+          || get(communityPostPath(postId)).data.ownerUid == request.auth.uid
+            && get(communityPostPath(postId)).data.get('deleting', false) == true
+        );
       }
     }
 
