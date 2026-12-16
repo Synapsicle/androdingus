@@ -2308,7 +2308,7 @@ async function claimProfile(uid, rawName) {
         const nameRef = doc(db, "usernames", name.toLowerCase());
         if ((await tx.get(nameRef)).exists()) throw new Error("That username is taken.");
 
-        tx.set(nameRef, { uid });
+        tx.set(nameRef, { uid, username: name });
         tx.set(doc(db, "users", uid), defaultProfile(name));
     });
 }

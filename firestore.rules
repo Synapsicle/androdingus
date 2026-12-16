@@ -373,6 +373,9 @@ service cloud.firestore {
         && request.resource.data.get('activityVisibility', 'friends') in ['public', 'friends', 'private']
         && request.resource.data.get('coins', 0) == 0
         && request.resource.data.get('cosmeticsOwned', []) == []
+        && existsAfter(/databases/$(database)/documents/usernames/$(request.resource.data.username.lower()))
+        && getAfter(/databases/$(database)/documents/usernames/$(request.resource.data.username.lower())).data.uid == uid
+        && getAfter(/databases/$(database)/documents/usernames/$(request.resource.data.username.lower())).data.username == request.resource.data.username
         && validCosmeticEquips(uid, request.resource.data)
         && validInitialProgress(request.resource.data)
         && validProfileTitle(uid, request.resource.data.get('profileTitle', 'Casual Gamer'), request.resource.data);
@@ -946,12 +949,22 @@ service cloud.firestore {
     }
 
     // Unique username claims: usernames/{lowercase name} -> { uid }
-    // Single-name lookups are public so signup can check availability before the account exists.
+    // The app performs direct lookups after authentication; clients cannot enumerate
+    // this username-to-UID index anonymously or with a collection query.
     match /usernames/{name} {
-      allow get: if true;
-      allow list: if signedIn();
+      allow get: if signedIn();
+      // The app only performs direct ID lookups; listing all username-to-UID mappings
+      // exposes private account identifiers without helping signup or member lookup.
+      allow list: if false;
       allow create: if signedIn()
+        && request.resource.data.keys().hasOnly(['uid', 'username'])
+        && request.resource.data.keys().hasAll(['uid', 'username'])
         && request.resource.data.uid == request.auth.uid
+        && request.resource.data.username is string
+        && request.resource.data.username.matches('[A-Za-z0-9_]{3,20}')
+        && name == request.resource.data.username.lower()
+        && existsAfter(userPath(request.auth.uid))
+        && getAfter(userPath(request.auth.uid)).data.username == request.resource.data.username
         && name.matches('[a-z0-9_]{3,20}');
       allow update, delete: if false;
     }
