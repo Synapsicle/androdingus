@@ -3745,16 +3745,19 @@ async function acceptRequest(r) {
             toast("Unblock this player before accepting their request.");
             return;
         }
-        const sender = await getDoc(doc(db, "users", r.from));
-        if (!sender.exists() || (sender.data().blocked || []).includes(currentUser.uid)) {
-            toast("This player is unavailable for friend requests.");
-            return;
-        }
-        await setDoc(doc(db, "users", currentUser.uid, "friends", r.from), {
-            uid: r.from,
-            since: serverTimestamp()
+        const requestRef = doc(db, "friendRequests", r.id);
+        const currentFriendRef = doc(db, "users", currentUser.uid, "friends", r.from);
+        const reciprocalFriendRef = doc(db, "users", r.from, "friends", currentUser.uid);
+        await runTransaction(db, async transaction => {
+            const latest = await transaction.get(requestRef);
+            if (!latest.exists() || latest.data().from !== r.from
+                || latest.data().to !== currentUser.uid || latest.data().status !== "pending") {
+                throw new Error("This friend request is no longer available.");
+            }
+            transaction.set(currentFriendRef, { uid: r.from, since: serverTimestamp() });
+            transaction.set(reciprocalFriendRef, { uid: currentUser.uid, since: serverTimestamp() });
+            transaction.update(requestRef, { status: "accepted" });
         });
-        await updateDoc(doc(db, "friendRequests", r.id), { status: "accepted" });
         addUserNotification(r.from, {
             type: "friend_accepted", actorUid: currentUser.uid, actorName: profile.username,
             body: "accepted your friend request"

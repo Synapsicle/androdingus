@@ -83,6 +83,61 @@ service cloud.firestore {
         && exists(/databases/$(database)/documents/users/$(otherUid)/friends/$(uid));
     }
 
+    function notBlockedBetween(uid, otherUid) {
+      return exists(userPath(uid))
+        && exists(userPath(otherUid))
+        && !(otherUid in get(userPath(uid)).data.get('blocked', []))
+        && !(uid in get(userPath(otherUid)).data.get('blocked', []));
+    }
+
+    function validFriendLink(uid, fid) {
+      return request.resource.data.uid == fid
+        && (
+          request.auth.uid == uid
+          && (
+            existsAfter(/databases/$(database)/documents/friendRequests/$(fid + '_' + uid))
+            && getAfter(/databases/$(database)/documents/friendRequests/$(fid + '_' + uid)).data.from == fid
+            && getAfter(/databases/$(database)/documents/friendRequests/$(fid + '_' + uid)).data.to == uid
+            && getAfter(/databases/$(database)/documents/friendRequests/$(fid + '_' + uid)).data.status == 'accepted'
+            || existsAfter(/databases/$(database)/documents/friendRequests/$(uid + '_' + fid))
+            && getAfter(/databases/$(database)/documents/friendRequests/$(uid + '_' + fid)).data.from == uid
+            && getAfter(/databases/$(database)/documents/friendRequests/$(uid + '_' + fid)).data.to == fid
+            && getAfter(/databases/$(database)/documents/friendRequests/$(uid + '_' + fid)).data.status == 'accepted'
+          )
+          || request.auth.uid == fid
+          && existsAfter(/databases/$(database)/documents/friendRequests/$(uid + '_' + fid))
+          && getAfter(/databases/$(database)/documents/friendRequests/$(uid + '_' + fid)).data.from == uid
+          && getAfter(/databases/$(database)/documents/friendRequests/$(uid + '_' + fid)).data.to == fid
+          && getAfter(/databases/$(database)/documents/friendRequests/$(uid + '_' + fid)).data.status == 'accepted'
+        )
+        && notBlockedBetween(uid, fid);
+    }
+
+    function dmOtherUid(threadId, uid) {
+      let threadSize = threadId.size();
+      let uidSize = uid.size();
+      let isLeft = threadSize > uidSize + 1
+        && threadId[0:uidSize] == uid
+        && threadId[uidSize:uidSize + 1] == '_';
+      let isRight = threadSize > uidSize + 1
+        && threadId[threadSize - uidSize:threadSize] == uid
+        && threadId[threadSize - uidSize - 1:threadSize - uidSize] == '_';
+      return isLeft ? threadId[uidSize + 1:]
+        : isRight ? threadId[0:threadSize - uidSize - 1]
+        : '';
+    }
+
+    function canAccessDm(threadId) {
+      let otherUid = dmOtherUid(threadId, request.auth.uid);
+      return signedIn()
+        && otherUid != ''
+        && exists(userPath(request.auth.uid))
+        && exists(userPath(otherUid))
+        && friendsWith(request.auth.uid, otherUid)
+        && !(otherUid in get(userPath(request.auth.uid)).data.get('blocked', []))
+        && !(request.auth.uid in get(userPath(otherUid)).data.get('blocked', []));
+    }
+
     function canReadActivity(ownerUid) {
       let owner = get(userPath(ownerUid)).data;
       let viewer = get(userPath(request.auth.uid)).data;
@@ -551,17 +606,18 @@ service cloud.firestore {
         allow read: if signedIn() && request.auth.uid == uid;
 
         allow create: if signedIn()
-          && request.auth.uid == uid
-          && request.resource.data.uid == fid
-          && (
-            exists(/databases/$(database)/documents/friendRequests/$(fid + '_' + uid))
-            || (
-              exists(/databases/$(database)/documents/friendRequests/$(uid + '_' + fid))
-              && get(/databases/$(database)/documents/friendRequests/$(uid + '_' + fid)).data.status == 'accepted'
-            )
-          );
+          && request.resource.data.keys().hasOnly(['uid', 'since'])
+          && request.resource.data.keys().hasAll(['uid', 'since'])
+          && request.resource.data.since == request.time
+          && validFriendLink(uid, fid);
 
-        allow update: if false;
+        allow update: if signedIn()
+          && request.resource.data.keys().hasOnly(['uid', 'since'])
+          && request.resource.data.uid == fid
+          && request.resource.data.since == request.time
+          && resource.data.uid == fid
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['since'])
+          && validFriendLink(uid, fid);
         allow delete: if signedIn() && (request.auth.uid == uid || request.auth.uid == fid);
       }
 
@@ -970,10 +1026,17 @@ service cloud.firestore {
     }
 
     // Friend requests use a deterministic <fromUid>_<toUid> document id.
-    // get is based on the document ID so checking for a request that doesn't exist yet
-    // returns "not found" rather than permission-denied.
+    // The sender can check a missing deterministic ID; existing requests are readable
+    // only by the sender or recipient, with identity checked from the document fields.
     match /friendRequests/{reqId} {
-      allow get: if signedIn() && request.auth.uid in reqId.split('_');
+      allow get: if signedIn() && (
+        resource == null
+        && reqId.size() > request.auth.uid.size()
+        && reqId[0:request.auth.uid.size()] == request.auth.uid
+        && reqId[request.auth.uid.size():request.auth.uid.size() + 1] == '_'
+        || resource.data.from == request.auth.uid
+        || resource.data.to == request.auth.uid
+      );
       allow list: if signedIn()
         && (resource.data.from == request.auth.uid || resource.data.to == request.auth.uid);
 
@@ -981,8 +1044,11 @@ service cloud.firestore {
         && request.resource.data.keys().hasOnly(['from', 'to', 'fromName', 'status', 'createdAt'])
         && request.resource.data.from == request.auth.uid
         && request.resource.data.status == 'pending'
+        && request.resource.data.to is string
+        && request.resource.data.to.size() <= 128
         && reqId == request.auth.uid + '_' + request.resource.data.to
         && request.resource.data.to != request.auth.uid
+        && notBlockedBetween(request.auth.uid, request.resource.data.to)
         && request.resource.data.fromName ==
            get(userPath(request.auth.uid)).data.username;
 
@@ -1382,19 +1448,16 @@ service cloud.firestore {
 
     // Private messages between friends. Thread ID is the two sorted UIDs joined by "_".
     match /dms/{tid}/messages/{mid} {
-      allow read: if signedIn() && request.auth.uid in tid.split('_');
+      allow read: if canAccessDm(tid);
 
       allow create: if signedIn()
-        && request.auth.uid in tid.split('_')
+        && canAccessDm(tid)
         && request.resource.data.keys().hasOnly(['from', 'text', 'createdAt'])
         && request.resource.data.from == request.auth.uid
         && request.resource.data.text is string
         && request.resource.data.text.size() >= 1
         && request.resource.data.text.size() <= 500
-        && request.resource.data.createdAt == request.time
-        && exists(/databases/$(database)/documents/users/$(request.auth.uid)/friends/$(
-             tid.split('_')[0] == request.auth.uid ? tid.split('_')[1] : tid.split('_')[0]
-           ));
+        && request.resource.data.createdAt == request.time;
 
       allow update, delete: if false;
     }
