@@ -165,8 +165,32 @@ async function authenticate(request, env) {
 async function parseRequestBody(request, limit = MAX_BODY_BYTES) {
     const contentLength = Number(request.headers.get("Content-Length") || 0);
     if (contentLength > limit) throw new ApiError(413, "That request is too large.");
-    const text = await request.text();
-    if (new TextEncoder().encode(text).byteLength > limit) throw new ApiError(413, "That request is too large.");
+    const reader = request.body?.getReader();
+    const chunks = [];
+    let size = 0;
+    if (reader) {
+        try {
+            while (true) {
+                const { value, done } = await reader.read();
+                if (done) break;
+                size += value.byteLength;
+                if (size > limit) {
+                    try { await reader.cancel(); } catch (error) { /* request is already over the limit */ }
+                    throw new ApiError(413, "That request is too large.");
+                }
+                chunks.push(value);
+            }
+        } finally {
+            reader.releaseLock();
+        }
+    }
+    const bytes = new Uint8Array(size);
+    let offset = 0;
+    for (const chunk of chunks) {
+        bytes.set(chunk, offset);
+        offset += chunk.byteLength;
+    }
+    const text = new TextDecoder().decode(bytes);
     try { return JSON.parse(text || "{}"); }
     catch (error) { throw new ApiError(400, "That request did not contain valid JSON."); }
 }
@@ -519,6 +543,17 @@ function encodeEvent(value) {
     return new TextEncoder().encode(`data: ${JSON.stringify(value)}\n\n`);
 }
 
+export function extractSseFrames(buffer, chunk) {
+    let remaining = buffer + chunk;
+    const frames = [];
+    let boundary;
+    while ((boundary = /(?:\r\n|\r|\n){2}/.exec(remaining)) !== null) {
+        frames.push(remaining.slice(0, boundary.index));
+        remaining = remaining.slice(boundary.index + boundary[0].length);
+    }
+    return { frames, buffer: remaining };
+}
+
 async function streamCompletion(request, env, identity, body, cors) {
     const apiKey = env.OPENROUTER_API_KEY;
     if (!apiKey) throw new ApiError(503, "Anderdingus AI is not configured. An administrator must store the OpenRouter API key as a worker secret.");
@@ -586,12 +621,10 @@ async function streamCompletion(request, env, identity, body, cors) {
                     while (!finished && !controller.signal.aborted) {
                         const { value, done } = await reader.read();
                         if (done) break;
-                        buffer += decoder.decode(value, { stream: true }).replace(/\r\n/g, "\n");
-                        let boundary;
-                        while ((boundary = buffer.indexOf("\n\n")) !== -1) {
-                            const frame = buffer.slice(0, boundary);
-                            buffer = buffer.slice(boundary + 2);
-                            for (const line of frame.split("\n")) {
+                        const result = extractSseFrames(buffer, decoder.decode(value, { stream: true }));
+                        buffer = result.buffer;
+                        for (const frame of result.frames) {
+                            for (const line of frame.split(/\r\n|\r|\n/)) {
                                 if (!line.startsWith("data:")) continue;
                                 const data = line.slice(5).trim();
                                 if (data === "[DONE]") { finished = true; break; }

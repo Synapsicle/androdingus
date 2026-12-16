@@ -10,8 +10,10 @@ A browser-based game library and gaming community. Browse and launch games, buil
 - Browse a large catalog of browser games loaded from the [NEBULACDN catalog](https://github.com/GoatTech-42/NEBULACDN).
 - Search games, filter by category, sort results, and load more games as you browse.
 - Launch games in the built-in player or a separate browser tab.
+- Continue playing from the recently played row; guests keep recents locally and signed-in users sync them to their Firestore profile.
+- Use player controls for fullscreen, compatible in-game audio mute, opening the original game in a new tab, and reporting a broken game.
 - Favorite and rate games.
-- View game details and discover related games.
+- View game details and discover similar games ranked by category and shared tags when provided.
 - Add custom public game catalogs through the repository manager.
 
 ### 👤 Accounts and Progression
@@ -27,11 +29,18 @@ A browser-based game library and gaming community. Browse and launch games, buil
 - Send direct messages.
 - Create and join public or private groups.
 - Create, organize, and share game collections.
+- Open a public collection with a `?collection=ID` link; private collections remain owner-only and public views are read-only.
 - Challenge friends to play games or reach a score.
 - Participate in seasonal events.
 - Receive notifications.
 - Ask Anderdingus AI for catalog recommendations, achievement and progression help, public community discovery, player-stat summaries, and programming assistance through OpenRouter free models.
 - Report games, messages, profiles, and other content.
+
+### ⚙️ Preferences and Accessibility
+- Reduce motion, use a compact game grid, choose a default game sort, clear browser-local app data, and download a JSON export from Settings.
+- Use `/` to focus game search, `R` to choose a random game, `?` for shortcut help, and `Esc` to close dialogs or return from the game player.
+- Loading skeletons and friendly empty/error states are provided for the game grid, community feed, friends, and notifications; notifications are grouped by type and can be marked read together.
+- Dialogs support keyboard focus trapping, visible focus indicators, and accessible names.
 
 ### 📱 Installable Web App
 Anderdingus Games includes a web app manifest and service worker. Supported browsers can install it like an app.
@@ -121,6 +130,10 @@ To configure your own deployment:
 6. Review and deploy the Firestore rules in `firestore.rules`.
 
 The repository's `firebase.json` configures the Firestore rules and composite indexes. Community posts live in `communityPosts/{postId}`; likes are stored at `communityPosts/{postId}/likes/{uid}` and comments at `communityPosts/{postId}/comments/{commentId}`. Friend and group activity continues to use the existing `users/{uid}/activity` and `groups/{groupId}/posts` paths.
+
+These improvements add no Firestore collections or composite indexes. Broken-game reports use the existing `reports/{reportId}` collection with `type: "game_issue"` and the existing validated game/report fields. Firestore rules now cap a single profile update to +1 `gamesPlayed`, +1 `messagesSent`, +30 `bonusXp`, and at most three newly added achievement IDs; achievement unlocks are batched to match. Playtime remains an estimate stored locally in the browser, not a Firestore field. These are per-write sanity limits for client-reported progression, not cheat-proof records.
+
+Settings are stored locally under `anderdingus-settings-v1`. The JSON export includes browser-local Anderdingus keys plus the signed-in user’s profile and selected account collections; to limit free-tier reads, it includes at most 100 documents per collection, 25 AI conversations, and 100 messages per exported conversation. No settings or export records are written to Firestore.
 
 With the Firebase CLI installed and authenticated, deploy the rules using:
 

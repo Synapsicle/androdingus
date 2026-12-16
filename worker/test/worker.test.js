@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import worker, { AIUserRateLimiter, firestoreRunQueryUrl, verifyFirebaseIdToken } from "../src/index.js";
+import worker, { AIUserRateLimiter, extractSseFrames, firestoreRunQueryUrl, verifyFirebaseIdToken } from "../src/index.js";
 
 function makeLimiter() {
     const state = { row: null };
@@ -65,6 +65,14 @@ test("Firestore runQuery URLs carry the required collection/document parent", ()
         firestoreRunQueryUrl(env, ["users", "uid-1", "aiConversations", "conv-1"]),
         "https://firestore.googleapis.com/v1/projects/test-project/databases/(default)/documents/users/uid-1/aiConversations/conv-1:runQuery"
     );
+});
+
+test("SSE parser recognizes a CRLF frame delimiter split across stream chunks", () => {
+    const frame = 'data: {"choices":[{"delta":{"content":"hello"}}]}';
+    const firstChunk = extractSseFrames("", `${frame}\r\n\r`);
+    const secondChunk = extractSseFrames(firstChunk.buffer, "\n");
+
+    assert.deepEqual([...firstChunk.frames, ...secondChunk.frames], [frame]);
 });
 
 test("Firebase ID tokens with the wrong project audience are rejected before key lookup", async () => {

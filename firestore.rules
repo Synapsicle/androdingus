@@ -32,6 +32,51 @@ service cloud.firestore {
       return /databases/$(database)/documents/users/$(uid)/eventProgress/$(eventId);
     }
 
+    function gameVotePath(uid, gameKey) {
+      return /databases/$(database)/documents/votes/$(uid + '_' + gameKey);
+    }
+
+    function adjustedVoteCount(currentCount, oldVote, newVote, isUpvote) {
+      let wasCounted = isUpvote ? oldVote == 1 : oldVote == -1;
+      let willBeCounted = isUpvote ? newVote == 1 : newVote == -1;
+      let nextCount = currentCount + (willBeCounted ? 1 : 0) - (wasCounted ? 1 : 0);
+      return nextCount < 0 ? 0 : nextCount;
+    }
+
+    // Aggregate rating changes must correspond to this user's vote transition in the same write.
+    function validGameStatsVoteChange(gameKey, oldUp, oldDown) {
+      let votePath = gameVotePath(request.auth.uid, gameKey);
+      let oldVote = exists(votePath) ? get(votePath).data.get('value', 0) : 0;
+      let newVote = existsAfter(votePath) ? getAfter(votePath).data.get('value', 0) : 0;
+      return oldVote in [0, 1, -1]
+        && newVote in [0, 1, -1]
+        && oldVote != newVote
+        && request.resource.data.get('up', 0) is number
+        && request.resource.data.get('down', 0) is number
+        && request.resource.data.get('up', 0) >= 0
+        && request.resource.data.get('down', 0) >= 0
+        && request.resource.data.get('up', 0) == adjustedVoteCount(oldUp, oldVote, newVote, true)
+        && request.resource.data.get('down', 0) == adjustedVoteCount(oldDown, oldVote, newVote, false);
+    }
+
+    // Vote documents also require their matching aggregate update, preventing uncounted votes.
+    function validVoteAggregateChange(gameKey, oldVote, newVote) {
+      let statsPath = /databases/$(database)/documents/gameStats/$(gameKey);
+      let oldStats = exists(statsPath) ? get(statsPath).data : {};
+      let newStats = getAfter(statsPath).data;
+      return oldVote in [0, 1, -1]
+        && newVote in [0, 1, -1]
+        && oldVote != newVote
+        && newStats.get('up', 0) is number
+        && newStats.get('down', 0) is number
+        && newStats.get('up', 0) >= 0
+        && newStats.get('down', 0) >= 0
+        && newStats.get('up', 0) == adjustedVoteCount(oldStats.get('up', 0), oldVote, newVote, true)
+        && newStats.get('down', 0) == adjustedVoteCount(oldStats.get('down', 0), oldVote, newVote, false)
+        && newStats.get('plays', 0) == oldStats.get('plays', 0)
+        && newStats.get('lastPlayedAt', null) == oldStats.get('lastPlayedAt', null);
+    }
+
     function friendsWith(uid, otherUid) {
       return signedIn()
         && exists(/databases/$(database)/documents/users/$(uid)/friends/$(otherUid))
@@ -125,6 +170,26 @@ service cloud.firestore {
       );
     }
 
+    function validOwnedCosmetics(uid, data) {
+      let owned = data.get('cosmeticsOwned', []);
+      return owned is list
+        && owned.size() <= 9
+        && owned.size() == owned.toSet().size()
+        && owned.hasOnly([
+          'bg_nebula', 'bg_pixel', 'bg_sunset', 'frame_ember', 'frame_ice',
+          'frame_prism', 'title_arcade_star', 'title_pixel_pioneer', 'event_starlight'
+        ])
+        && (!('bg_nebula' in owned) || existsAfter(/databases/$(database)/documents/users/$(uid)/inventory/bg_nebula))
+        && (!('bg_pixel' in owned) || existsAfter(/databases/$(database)/documents/users/$(uid)/inventory/bg_pixel))
+        && (!('bg_sunset' in owned) || existsAfter(/databases/$(database)/documents/users/$(uid)/inventory/bg_sunset))
+        && (!('frame_ember' in owned) || existsAfter(/databases/$(database)/documents/users/$(uid)/inventory/frame_ember))
+        && (!('frame_ice' in owned) || existsAfter(/databases/$(database)/documents/users/$(uid)/inventory/frame_ice))
+        && (!('frame_prism' in owned) || existsAfter(/databases/$(database)/documents/users/$(uid)/inventory/frame_prism))
+        && (!('title_arcade_star' in owned) || existsAfter(/databases/$(database)/documents/users/$(uid)/inventory/title_arcade_star))
+        && (!('title_pixel_pioneer' in owned) || existsAfter(/databases/$(database)/documents/users/$(uid)/inventory/title_pixel_pioneer))
+        && (!('event_starlight' in owned) || existsAfter(/databases/$(database)/documents/users/$(uid)/inventory/event_starlight));
+    }
+
     function canReadCommunityPost(postId) {
       let post = get(communityPostPath(postId)).data;
       let author = get(userPath(post.ownerUid)).data;
@@ -155,13 +220,64 @@ service cloud.firestore {
         );
     }
 
-    function validProfileTitle(uid, title) {
-      return title is string && (
-        title in ['Casual Gamer', 'Explorer', 'Completionist', 'Arcade Veteran', 'Legendary Player']
+    function profileXp(data) {
+      return data.get('gamesPlayed', 0) * 5
+        + data.get('achievements', []).size() * 50
+        + data.get('messagesSent', 0) * 2
+        + data.get('bonusXp', 0);
+    }
+
+    function validProfileTitle(uid, title, data) {
+      return title is string && title.size() <= 40 && (
+        title == 'Casual Gamer'
+        || title == 'Explorer' && data.get('playedIds', []).size() >= 10
+        || title == 'Completionist' && data.get('achievements', []).size() >= 10
+        || title == 'Arcade Veteran' && profileXp(data) >= 900
+        || title == 'Legendary Player' && profileXp(data) >= 2400
         || title == 'Arcade Star' && ownsCosmetic(uid, 'title_arcade_star')
         || title == 'Pixel Pioneer' && ownsCosmetic(uid, 'title_pixel_pioneer')
         || title == 'Starlight Guardian' && ownsCosmetic(uid, 'event_starlight')
       );
+    }
+
+    function validInitialProgress(data) {
+      return data.get('gamesPlayed', 0) == 0
+        && data.get('messagesSent', 0) == 0
+        && data.get('bonusXp', 0) == 0
+        && data.get('achCount', 0) == 0
+        && data.get('achievements', []) == []
+        && data.get('favorites', []) == []
+        && data.get('playedIds', []) == []
+        && data.get('playedCats', []) == []
+        && data.get('catPlays', {}) == {}
+        && data.get('randomPlays', 0) == 0
+        && data.get('nightPlays', 0) == 0
+        && data.get('earlyPlays', 0) == 0
+        && data.get('votesCast', 0) == 0
+        && data.get('streak', 0) == 0
+        && data.get('bestStreak', 0) == 0
+        && data.get('dailyPlays', 0) == 0
+        && data.get('dailyCats', []) == []
+        && data.get('dailyRandom', 0) == 0
+        && data.get('dailyWins', 0) == 0
+        && data.get('dailyFavorites', 0) == 0
+        && data.get('dailyFavoriteIds', []) == []
+        && data.get('dailyMissionGames', []) == []
+        && data.get('weeklyPlays', 0) == 0
+        && data.get('weeklyCats', []) == []
+        && data.get('weeklyFavorites', 0) == 0
+        && data.get('weeklyFavoriteIds', []) == []
+        && data.get('dailyMissionClaims', []) == []
+        && data.get('weeklyMissionClaims', []) == []
+        && data.get('dailyDone', false) == false
+        && data.get('dailyDay', '') == ''
+        && data.get('dailyFavoriteDay', '') == ''
+        && data.get('missionGameDay', '') == ''
+        && data.get('missionWeek', '') == ''
+        && data.get('weeklyFavoriteWeek', '') == ''
+        && data.get('dailyMissionPeriod', '') == ''
+        && data.get('weeklyMissionPeriod', '') == ''
+        && data.get('recent', []) == [];
     }
 
     function isGroupMember(groupId, uid) {
@@ -175,14 +291,17 @@ service cloud.firestore {
       );
     }
 
+    // A profile that does not exist yet is "readable" (the client just gets "not found"
+    // instead of permission-denied, which used to break first login / signup checks).
     function canReadProfile(uid) {
       return signedIn() && (
         request.auth.uid == uid
         || isAdmin()
-        || get(/databases/$(database)/documents/users/$(uid)).data.get('profileVisibility', 'public') == 'public'
+        || !exists(userPath(uid))
+        || get(userPath(uid)).data.get('profileVisibility', 'public') == 'public'
         || (
-          get(/databases/$(database)/documents/users/$(uid)).data.get('profileVisibility', 'public') == 'friends'
-          && exists(/databases/$(database)/documents/users/$(uid)/friends/$(request.auth.uid))
+          get(userPath(uid)).data.get('profileVisibility', 'public') == 'friends'
+          && friendsWith(uid, request.auth.uid)
         )
       );
     }
@@ -218,43 +337,94 @@ service cloud.firestore {
       allow delete: if false;
     }
 
+    // Optional lightweight public mirror of a profile, safe to query for leaderboards,
+    // friend search, etc. (Direct queries on /users are restricted; see below.)
+    // The client must write this doc alongside the /users doc.
+    match /publicProfiles/{uid} {
+      allow read: if signedIn();
+      allow create, update: if signedIn()
+        && request.auth.uid == uid
+        && request.resource.data.keys().size() <= 25
+        && request.resource.data.username is string
+        && request.resource.data.username == getAfter(userPath(uid)).data.username
+        && request.resource.data.get('avatar', '😀') is string
+        && request.resource.data.get('avatar', '😀').size() <= 8;
+      allow delete: if signedIn() && request.auth.uid == uid;
+    }
+
     // Player profiles
     match /users/{uid} {
-      allow read: if canReadProfile(uid);
+      // Single-document reads honor profile visibility.
+      allow get: if canReadProfile(uid);
+
+      // Collection queries on /users must include where('profileVisibility','==','public')
+      // (admins may list everything); the leaderboard uses this public-profile query.
+      allow list: if signedIn()
+        && (isAdmin() || resource.data.profileVisibility == 'public');
 
       allow create: if signedIn()
         && request.auth.uid == uid
         && request.resource.data.username is string
         && request.resource.data.username.size() >= 3
         && request.resource.data.username.size() <= 20
-        && request.resource.data.bio is string
-        && request.resource.data.bio.size() <= 160
+        && request.resource.data.get('bio', '') is string
+        && request.resource.data.get('bio', '').size() <= 160
         && request.resource.data.get('profileVisibility', 'public') in ['public', 'friends', 'private']
         && request.resource.data.get('activityVisibility', 'friends') in ['public', 'friends', 'private']
         && request.resource.data.get('coins', 0) == 0
-        && request.resource.data.get('cosmeticsOwned', []) == [];
+        && request.resource.data.get('cosmeticsOwned', []) == []
+        && validCosmeticEquips(uid, request.resource.data)
+        && validInitialProgress(request.resource.data)
+        && validProfileTitle(uid, request.resource.data.get('profileTitle', 'Casual Gamer'), request.resource.data);
 
       // Username cannot be changed after account creation. Other progression fields remain
       // client-writable in this Spark-only architecture and are not cheat-proof.
       allow update: if signedIn()
         && request.auth.uid == uid
         && request.resource.data.username == resource.data.username
-        && request.resource.data.bio is string
-        && request.resource.data.bio.size() <= 160
-        && request.resource.data.avatar is string
-        && request.resource.data.avatar.size() <= 8
+        && request.resource.data.get('bio', '') is string
+        && request.resource.data.get('bio', '').size() <= 160
+        && request.resource.data.get('avatar', '😀') is string
+        && request.resource.data.get('avatar', '😀').size() <= 8
         && request.resource.data.get('profileVisibility', 'public') in ['public', 'friends', 'private']
         && request.resource.data.get('activityVisibility', 'friends') in ['public', 'friends', 'private']
         && request.resource.data.get('pinnedGames', []).size() <= 3
         && request.resource.data.get('pinnedAch', []).size() <= 3
         && request.resource.data.get('recent', []).size() <= 10
+        // Bound client-reported progression deltas per write; these are sanity limits,
+        // not server-verified gameplay records.
+        && request.resource.data.gamesPlayed is number
+        && request.resource.data.gamesPlayed >= resource.data.get('gamesPlayed', 0)
+        && request.resource.data.gamesPlayed <= resource.data.get('gamesPlayed', 0) + 1
+        && request.resource.data.messagesSent is number
+        && request.resource.data.messagesSent >= resource.data.get('messagesSent', 0)
+        && request.resource.data.messagesSent <= resource.data.get('messagesSent', 0) + 1
+        && request.resource.data.bonusXp is number
+        && request.resource.data.bonusXp >= resource.data.get('bonusXp', 0)
+        && request.resource.data.bonusXp <= resource.data.get('bonusXp', 0) + 30
+        && request.resource.data.achievements is list
+        && request.resource.data.achievements.size() <= 40
+        && request.resource.data.achievements.size() == request.resource.data.achievements.toSet().size()
+        && request.resource.data.achievements.hasOnly([
+          'first_play', 'play_10', 'play_50', 'play_100', 'unique_10', 'unique_25',
+          'cats_5', 'first_fav', 'fav_10', 'randomer', 'first_msg', 'chat_25',
+          'night_owl', 'bio', 'streak_3', 'streak_7', 'streak_30', 'daily_1',
+          'daily_7', 'votes_10', 'friend_1', 'friend_5', 'cat_racing', 'cat_shooter',
+          'cat_horror', 'cat_puzzle', 'cat_platformer', 'cat_sports', 'marathon',
+          'early_bird', 'level_10'
+        ])
+        && request.resource.data.achievements.toSet().hasAll(resource.data.get('achievements', []).toSet())
+        && request.resource.data.achievements.toSet().difference(resource.data.get('achievements', []).toSet()).size() <= 3
+        && request.resource.data.playedIds is list
+        && request.resource.data.playedIds.size() == request.resource.data.playedIds.toSet().size()
+        && request.resource.data.playedIds.toSet().hasAll(resource.data.get('playedIds', []).toSet())
+        && request.resource.data.playedIds.toSet().difference(resource.data.get('playedIds', []).toSet()).size() <= 1
         && request.resource.data.get('coins', 0) is number
         && request.resource.data.get('coins', 0) >= 0
         && request.resource.data.get('coins', 0) <= 100000000
-        && request.resource.data.get('cosmeticsOwned', []) is list
-        && request.resource.data.get('cosmeticsOwned', []).size() <= 9
+        && validOwnedCosmetics(uid, request.resource.data)
         && validCosmeticEquips(uid, request.resource.data)
-        && validProfileTitle(uid, request.resource.data.get('profileTitle', 'Casual Gamer'));
+        && validProfileTitle(uid, request.resource.data.get('profileTitle', 'Casual Gamer'), request.resource.data);
 
       allow delete: if false;
 
@@ -291,6 +461,8 @@ service cloud.firestore {
 
       match /activity/{activityId} {
         allow read: if signedIn() && (request.auth.uid == uid || canReadActivity(uid));
+        // visibility must match the owner's current activity setting (private users can
+        // still write their own activity; only they can read it).
         allow create: if signedIn()
           && request.auth.uid == uid
           && request.resource.data.keys().hasOnly(['ownerUid', 'type', 'message', 'gameKey', 'gameName', 'visibility', 'createdAt'])
@@ -303,7 +475,7 @@ service cloud.firestore {
           && request.resource.data.gameKey.size() <= 180
           && request.resource.data.gameName is string
           && request.resource.data.gameName.size() <= 80
-          && request.resource.data.visibility in ['public', 'friends']
+          && request.resource.data.visibility in ['public', 'friends', 'private']
           && request.resource.data.visibility == get(userPath(uid)).data.get('activityVisibility', 'friends')
           && request.resource.data.createdAt == request.time;
         allow update: if false;
@@ -400,17 +572,17 @@ service cloud.firestore {
           && request.resource.data.keys().hasOnly(['authorUid', 'authorName', 'text', 'createdAt'])
           && request.resource.data.keys().hasAll(['authorUid', 'authorName', 'text', 'createdAt'])
           && request.resource.data.authorUid == request.auth.uid
-          && request.resource.data.authorName == get(/databases/$(database)/documents/users/$(request.auth.uid)).data.username
+          && request.resource.data.authorName == get(userPath(request.auth.uid)).data.username
           && request.resource.data.text is string
           && request.resource.data.text.size() >= 1
           && request.resource.data.text.size() <= 300
           && request.resource.data.createdAt == request.time
-          && !(request.auth.uid in get(/databases/$(database)/documents/users/$(uid)).data.get('blocked', []))
-          && !(uid in get(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('blocked', []))
-          && get(/databases/$(database)/documents/users/$(uid)).data.get('profileVisibility', 'public') != 'private'
+          && !(request.auth.uid in get(userPath(uid)).data.get('blocked', []))
+          && !(uid in get(userPath(request.auth.uid)).data.get('blocked', []))
+          && get(userPath(uid)).data.get('profileVisibility', 'public') != 'private'
           && (
-            get(/databases/$(database)/documents/users/$(uid)).data.get('profileVisibility', 'public') != 'friends'
-            || exists(/databases/$(database)/documents/users/$(uid)/friends/$(request.auth.uid))
+            get(userPath(uid)).data.get('profileVisibility', 'public') != 'friends'
+            || friendsWith(uid, request.auth.uid)
           );
 
         allow update: if false;
@@ -419,7 +591,9 @@ service cloud.firestore {
       }
 
       // Notifications are private to their recipient. The actor can create only supported
-      // notifications tied to an existing app relationship or action.
+      // notifications tied to an existing app relationship or action. The *After() helpers
+      // are used so a notification can be written in the SAME batch as the thing it
+      // references (like, comment, friend request, challenge...).
       match /notifications/{notificationId} {
         allow read: if signedIn() && request.auth.uid == uid;
 
@@ -427,36 +601,36 @@ service cloud.firestore {
           && request.resource.data.keys().hasOnly([
             'type', 'actorUid', 'actorName', 'body', 'gameKey', 'gameName', 'commentId', 'challengeId', 'postId', 'createdAt', 'read'
           ])
-          && request.resource.data.keys().hasAll(['type', 'actorUid', 'actorName', 'body', 'gameKey', 'gameName', 'createdAt', 'read'])
+          && request.resource.data.keys().hasAll(['type', 'actorUid', 'actorName', 'body', 'createdAt', 'read'])
           && request.resource.data.actorUid == request.auth.uid
-          && request.resource.data.actorName == get(/databases/$(database)/documents/users/$(request.auth.uid)).data.username
+          && request.resource.data.actorName == get(userPath(request.auth.uid)).data.username
           && request.resource.data.type in [
             'achievement', 'level_up', 'friend_request', 'friend_accepted', 'message',
             'game_invite', 'game_invite_opened', 'profile_comment', 'challenge', 'post_like', 'post_comment'
           ]
           && request.resource.data.body is string
           && request.resource.data.body.size() <= 180
-          && request.resource.data.gameKey is string
-          && request.resource.data.gameKey.size() <= 180
-          && request.resource.data.gameName is string
-          && request.resource.data.gameName.size() <= 100
+          && request.resource.data.get('gameKey', '') is string
+          && request.resource.data.get('gameKey', '').size() <= 180
+          && request.resource.data.get('gameName', '') is string
+          && request.resource.data.get('gameName', '').size() <= 100
           && request.resource.data.createdAt == request.time
           && request.resource.data.read == false
           && (
             (request.resource.data.type in ['achievement', 'level_up'] && uid == request.auth.uid)
             || (
               request.resource.data.type == 'friend_request'
-              && exists(/databases/$(database)/documents/friendRequests/$(request.auth.uid + '_' + uid))
-              && get(/databases/$(database)/documents/friendRequests/$(request.auth.uid + '_' + uid)).data.status == 'pending'
+              && existsAfter(/databases/$(database)/documents/friendRequests/$(request.auth.uid + '_' + uid))
+              && getAfter(/databases/$(database)/documents/friendRequests/$(request.auth.uid + '_' + uid)).data.status == 'pending'
             )
             || (
               request.resource.data.type == 'friend_accepted'
               && (
                 (
-                  exists(/databases/$(database)/documents/friendRequests/$(uid + '_' + request.auth.uid))
-                  && get(/databases/$(database)/documents/friendRequests/$(uid + '_' + request.auth.uid)).data.status == 'accepted'
+                  existsAfter(/databases/$(database)/documents/friendRequests/$(uid + '_' + request.auth.uid))
+                  && getAfter(/databases/$(database)/documents/friendRequests/$(uid + '_' + request.auth.uid)).data.status == 'accepted'
                 )
-                || exists(/databases/$(database)/documents/users/$(request.auth.uid)/friends/$(uid))
+                || existsAfter(/databases/$(database)/documents/users/$(request.auth.uid)/friends/$(uid))
               )
             )
             || (
@@ -467,41 +641,41 @@ service cloud.firestore {
               request.resource.data.type == 'profile_comment'
               && request.resource.data.get('commentId', '') is string
               && request.resource.data.get('commentId', '').size() > 0
-              && exists(/databases/$(database)/documents/users/$(uid)/comments/$(request.resource.data.commentId))
-              && get(/databases/$(database)/documents/users/$(uid)/comments/$(request.resource.data.commentId)).data.authorUid == request.auth.uid
+              && existsAfter(/databases/$(database)/documents/users/$(uid)/comments/$(request.resource.data.commentId))
+              && getAfter(/databases/$(database)/documents/users/$(uid)/comments/$(request.resource.data.commentId)).data.authorUid == request.auth.uid
             )
             || (
               request.resource.data.type == 'post_like'
               && request.resource.data.get('postId', '') is string
-              && request.resource.data.postId.size() > 0
+              && request.resource.data.get('postId', '').size() > 0
               && uid != request.auth.uid
               && exists(communityPostPath(request.resource.data.postId))
               && get(communityPostPath(request.resource.data.postId)).data.ownerUid == uid
-              && exists(/databases/$(database)/documents/communityPosts/$(request.resource.data.postId)/likes/$(request.auth.uid))
+              && existsAfter(/databases/$(database)/documents/communityPosts/$(request.resource.data.postId)/likes/$(request.auth.uid))
             )
             || (
               request.resource.data.type == 'post_comment'
               && request.resource.data.get('postId', '') is string
-              && request.resource.data.postId.size() > 0
+              && request.resource.data.get('postId', '').size() > 0
               && request.resource.data.get('commentId', '') is string
-              && request.resource.data.commentId.size() > 0
+              && request.resource.data.get('commentId', '').size() > 0
               && uid != request.auth.uid
               && exists(communityPostPath(request.resource.data.postId))
               && get(communityPostPath(request.resource.data.postId)).data.ownerUid == uid
-              && exists(/databases/$(database)/documents/communityPosts/$(request.resource.data.postId)/comments/$(request.resource.data.commentId))
-              && get(/databases/$(database)/documents/communityPosts/$(request.resource.data.postId)/comments/$(request.resource.data.commentId)).data.authorUid == request.auth.uid
+              && existsAfter(/databases/$(database)/documents/communityPosts/$(request.resource.data.postId)/comments/$(request.resource.data.commentId))
+              && getAfter(/databases/$(database)/documents/communityPosts/$(request.resource.data.postId)/comments/$(request.resource.data.commentId)).data.authorUid == request.auth.uid
             )
             || (
               request.resource.data.type == 'challenge'
               && request.resource.data.get('challengeId', '') is string
-              && request.resource.data.challengeId.size() > 0
-              && exists(/databases/$(database)/documents/challenges/$(request.resource.data.challengeId))
+              && request.resource.data.get('challengeId', '').size() > 0
+              && existsAfter(/databases/$(database)/documents/challenges/$(request.resource.data.challengeId))
               && friendsWith(request.auth.uid, uid)
               && (
-                get(/databases/$(database)/documents/challenges/$(request.resource.data.challengeId)).data.creatorUid == request.auth.uid
-                  && get(/databases/$(database)/documents/challenges/$(request.resource.data.challengeId)).data.recipientUid == uid
-                || get(/databases/$(database)/documents/challenges/$(request.resource.data.challengeId)).data.recipientUid == request.auth.uid
-                  && get(/databases/$(database)/documents/challenges/$(request.resource.data.challengeId)).data.creatorUid == uid
+                getAfter(/databases/$(database)/documents/challenges/$(request.resource.data.challengeId)).data.creatorUid == request.auth.uid
+                  && getAfter(/databases/$(database)/documents/challenges/$(request.resource.data.challengeId)).data.recipientUid == uid
+                || getAfter(/databases/$(database)/documents/challenges/$(request.resource.data.challengeId)).data.recipientUid == request.auth.uid
+                  && getAfter(/databases/$(database)/documents/challenges/$(request.resource.data.challengeId)).data.creatorUid == uid
               )
             )
           );
@@ -628,8 +802,11 @@ service cloud.firestore {
           );
       }
 
+      // resource == null lets a read of a missing/deleted post return "not found"
+      // instead of a permission error.
       allow read: if signedIn() && (
-        resource.data.ownerUid == request.auth.uid
+        resource == null
+        || resource.data.ownerUid == request.auth.uid
         || resource.data.visibility == 'public'
         || resource.data.visibility == 'friends'
           && friendsWith(resource.data.ownerUid, request.auth.uid)
@@ -638,6 +815,9 @@ service cloud.firestore {
           && !(resource.data.ownerUid in get(userPath(request.auth.uid)).data.get('blocked', []))
       );
 
+      // Visibility rules: 'private' is always allowed; 'friends' requires a non-private
+      // profile; 'public' requires a public profile. (Previously a default account could
+      // not make a public post because activityVisibility defaults to 'friends'.)
       allow create: if signedIn()
         && request.resource.data.keys().hasOnly([
           'ownerUid', 'authorName', 'authorDisplayName', 'authorAvatar', 'type', 'text', 'gameKey', 'gameName',
@@ -666,13 +846,9 @@ service cloud.firestore {
         && request.resource.data.visibility in ['public', 'friends', 'private']
         && (
           request.resource.data.visibility == 'private'
-            && (get(userPath(request.auth.uid)).data.get('activityVisibility', 'friends') == 'private'
-              || get(userPath(request.auth.uid)).data.get('profileVisibility', 'public') == 'private')
           || request.resource.data.visibility == 'friends'
-            && get(userPath(request.auth.uid)).data.get('activityVisibility', 'friends') != 'private'
             && get(userPath(request.auth.uid)).data.get('profileVisibility', 'public') != 'private'
           || request.resource.data.visibility == 'public'
-            && get(userPath(request.auth.uid)).data.get('activityVisibility', 'friends') == 'public'
             && get(userPath(request.auth.uid)).data.get('profileVisibility', 'public') == 'public'
         )
         && request.resource.data.groupId is string
@@ -770,8 +946,10 @@ service cloud.firestore {
     }
 
     // Unique username claims: usernames/{lowercase name} -> { uid }
+    // Single-name lookups are public so signup can check availability before the account exists.
     match /usernames/{name} {
-      allow read: if signedIn();
+      allow get: if true;
+      allow list: if signedIn();
       allow create: if signedIn()
         && request.resource.data.uid == request.auth.uid
         && name.matches('[a-z0-9_]{3,20}');
@@ -779,8 +957,11 @@ service cloud.firestore {
     }
 
     // Friend requests use a deterministic <fromUid>_<toUid> document id.
+    // get is based on the document ID so checking for a request that doesn't exist yet
+    // returns "not found" rather than permission-denied.
     match /friendRequests/{reqId} {
-      allow read: if signedIn()
+      allow get: if signedIn() && request.auth.uid in reqId.split('_');
+      allow list: if signedIn()
         && (resource.data.from == request.auth.uid || resource.data.to == request.auth.uid);
 
       allow create: if signedIn()
@@ -790,7 +971,7 @@ service cloud.firestore {
         && reqId == request.auth.uid + '_' + request.resource.data.to
         && request.resource.data.to != request.auth.uid
         && request.resource.data.fromName ==
-           get(/databases/$(database)/documents/users/$(request.auth.uid)).data.username;
+           get(userPath(request.auth.uid)).data.username;
 
       allow update: if signedIn()
         && resource.data.to == request.auth.uid
@@ -804,7 +985,8 @@ service cloud.firestore {
     // User-curated game collections. Public collections are intentionally readable;
     // private collections remain owner-only.
     match /collections/{collectionId} {
-      allow read: if resource.data.visibility == 'public'
+      allow read: if resource == null
+        || resource.data.visibility == 'public'
         || signedIn() && resource.data.ownerUid == request.auth.uid;
 
       allow create: if signedIn()
@@ -843,7 +1025,9 @@ service cloud.firestore {
     // Friend challenges. Progress and scores are manually entered by participants.
     match /challenges/{challengeId} {
       allow read: if signedIn()
-        && (resource.data.creatorUid == request.auth.uid || resource.data.recipientUid == request.auth.uid);
+        && (resource == null
+          || resource.data.creatorUid == request.auth.uid
+          || resource.data.recipientUid == request.auth.uid);
 
       allow create: if signedIn()
         && request.resource.data.keys().hasOnly([
@@ -963,9 +1147,14 @@ service cloud.firestore {
     }
 
     // Communities and groups
+    // Note: list queries on /groups must constrain visibility, e.g.
+    // where('visibility','==','public'), so the rule can be proven for the query.
     match /groups/{groupId} {
       allow read: if signedIn()
-        && (resource.data.visibility == 'public' || isGroupMember(groupId, request.auth.uid) || isAdmin());
+        && (resource == null
+          || resource.data.visibility == 'public'
+          || isGroupMember(groupId, request.auth.uid)
+          || isAdmin());
 
       // Group creation and the initial owner membership must be atomic.
       allow create: if signedIn()
@@ -1019,7 +1208,7 @@ service cloud.firestore {
       match /members/{memberUid} {
         allow read: if signedIn()
           && (isAdmin()
-            || resource.data.uid == request.auth.uid
+            || memberUid == request.auth.uid
             || get(groupPath(groupId)).data.visibility == 'public'
             || isGroupMember(groupId, request.auth.uid));
 
@@ -1028,7 +1217,7 @@ service cloud.firestore {
           && request.resource.data.keys().hasAll(['uid', 'username', 'role', 'joinedAt'])
           && request.resource.data.uid == memberUid
           && request.resource.data.username is string
-          && request.resource.data.username == get(/databases/$(database)/documents/users/$(memberUid)).data.username
+          && request.resource.data.username == get(userPath(memberUid)).data.username
           && request.resource.data.username.size() >= 3
           && request.resource.data.username.size() <= 20
           && request.resource.data.joinedAt == request.time
@@ -1082,7 +1271,7 @@ service cloud.firestore {
           && request.resource.data.keys().hasOnly(['uid', 'username', 'createdAt'])
           && request.resource.data.keys().hasAll(['uid', 'username', 'createdAt'])
           && request.resource.data.uid == requestUid
-          && request.resource.data.username == get(/databases/$(database)/documents/users/$(request.auth.uid)).data.username
+          && request.resource.data.username == get(userPath(request.auth.uid)).data.username
           && request.resource.data.createdAt == request.time
           && get(groupPath(groupId)).data.visibility == 'private'
           && !exists(memberPath(groupId, request.auth.uid));
@@ -1103,7 +1292,7 @@ service cloud.firestore {
           && request.resource.data.keys().hasOnly(['authorUid', 'authorName', 'text', 'kind', 'createdAt'])
           && request.resource.data.keys().hasAll(['authorUid', 'authorName', 'text', 'kind', 'createdAt'])
           && request.resource.data.authorUid == request.auth.uid
-          && request.resource.data.authorName == get(/databases/$(database)/documents/users/$(request.auth.uid)).data.username
+          && request.resource.data.authorName == get(userPath(request.auth.uid)).data.username
           && request.resource.data.text is string
           && request.resource.data.text.size() >= 1
           && request.resource.data.text.size() <= 1200
@@ -1115,6 +1304,12 @@ service cloud.firestore {
         allow delete: if signedIn()
           && (isAdmin() || resource.data.authorUid == request.auth.uid || isGroupManager(groupId));
       }
+    }
+
+    // "My groups" collection-group query: collectionGroup('members').where('uid','==',myUid)
+    // (requires a collection-group index exemption on members.uid; see firebase console prompt).
+    match /{path=**}/members/{memberId} {
+      allow read: if signedIn() && resource.data.uid == request.auth.uid;
     }
 
     // Global live chat
@@ -1130,13 +1325,14 @@ service cloud.firestore {
         && request.resource.data.get('nameColor', '').size() <= 7
         && request.resource.data.createdAt == request.time
         && request.resource.data.username ==
-           get(/databases/$(database)/documents/users/$(request.auth.uid)).data.username;
+           get(userPath(request.auth.uid)).data.username;
 
       allow update: if false;
       allow delete: if isAdmin();
     }
 
     // User reports; only administrators can review or remove them.
+    // Accepts game issues plus message/profile/comment/user reports.
     match /reports/{reportId} {
       allow read, delete: if isAdmin();
 
@@ -1154,17 +1350,17 @@ service cloud.firestore {
             && request.resource.data.gameKey.size() <= 180
             && request.resource.data.gameName is string
             && request.resource.data.gameName.size() <= 80
-            && request.resource.data.issue in ['dead_link', 'blocked_embed', 'wrong_category']
-            && request.resource.data.gameUrl is string
-            && request.resource.data.gameUrl.size() <= 2000
+            && request.resource.data.issue in ['dead_link', 'blocked_embed', 'wrong_category', 'other']
+            && request.resource.data.get('gameUrl', '') is string
+            && request.resource.data.get('gameUrl', '').size() <= 2000
           )
           || (
-            request.resource.data.get('type', '') == ''
-            && request.resource.data.text is string
-            && request.resource.data.text.size() <= 300
-            && request.resource.data.reportedUid is string
-            && request.resource.data.reportedName is string
-            && request.resource.data.reportedName.size() <= 20
+            request.resource.data.get('type', '') in ['', 'message', 'profile', 'comment', 'user', 'game']
+            && request.resource.data.get('text', '') is string
+            && request.resource.data.get('text', '').size() <= 300
+            && request.resource.data.get('reportedUid', '') is string
+            && request.resource.data.get('reportedName', '') is string
+            && request.resource.data.get('reportedName', '').size() <= 20
           )
         );
 
@@ -1190,52 +1386,75 @@ service cloud.firestore {
       allow update, delete: if false;
     }
 
-    // Per-game community stats and ratings.
+    // Per-game community stats and ratings. Aggregate counts are public so the library
+    // can show ratings/play counts to signed-out visitors too.
     match /gameStats/{gid} {
-      allow read: if signedIn();
+      allow read: if true;
 
       allow create: if signedIn()
-        && request.resource.data.keys().hasOnly(['name', 'up', 'down', 'plays', 'lastPlayedAt'])
-        && request.resource.data.get('name', '') is string
-        && request.resource.data.get('up', 0) >= 0 && request.resource.data.get('up', 0) <= 1
-        && request.resource.data.get('down', 0) >= 0 && request.resource.data.get('down', 0) <= 1
-        && request.resource.data.get('plays', 0) >= 0 && request.resource.data.get('plays', 0) <= 1
-        && (!('lastPlayedAt' in request.resource.data) || request.resource.data.lastPlayedAt == request.time);
+        && request.resource.data.name is string
+        && (
+          request.resource.data.keys().hasOnly(['name', 'plays', 'lastPlayedAt'])
+          && request.resource.data.keys().hasAll(['name', 'plays', 'lastPlayedAt'])
+          && request.resource.data.plays == 1
+          && request.resource.data.lastPlayedAt == request.time
+          || request.resource.data.keys().hasOnly(['name', 'up', 'down'])
+          && request.resource.data.keys().hasAll(['name', 'up', 'down'])
+          && validGameStatsVoteChange(gid, 0, 0)
+        );
 
       allow update: if signedIn()
         && request.resource.data.keys().hasOnly(['name', 'up', 'down', 'plays', 'lastPlayedAt'])
-        && request.resource.data.get('name', resource.data.get('name', '')) is string
-        && request.resource.data.get('up', 0) >= 0
-        && request.resource.data.get('down', 0) >= 0
-        && request.resource.data.get('plays', 0) >= 0
-        && request.resource.data.get('up', 0) - resource.data.get('up', 0) <= 1
-        && request.resource.data.get('up', 0) - resource.data.get('up', 0) >= -1
-        && request.resource.data.get('down', 0) - resource.data.get('down', 0) <= 1
-        && request.resource.data.get('down', 0) - resource.data.get('down', 0) >= -1
-        && request.resource.data.get('plays', 0) - resource.data.get('plays', 0) <= 1
-        && request.resource.data.get('plays', 0) - resource.data.get('plays', 0) >= 0
+        && request.resource.data.name is string
         && (
-          !request.resource.data.diff(resource.data).affectedKeys().hasAny(['lastPlayedAt'])
-          || (
-            request.resource.data.lastPlayedAt == request.time
-            && request.resource.data.get('plays', 0) - resource.data.get('plays', 0) == 1
-          )
+          request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'plays', 'lastPlayedAt'])
+          && request.resource.data.get('up', 0) == resource.data.get('up', 0)
+          && request.resource.data.get('down', 0) == resource.data.get('down', 0)
+          && request.resource.data.get('plays', 0) == resource.data.get('plays', 0) + 1
+          && request.resource.data.lastPlayedAt == request.time
+          || request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'up', 'down'])
+          && request.resource.data.get('plays', 0) == resource.data.get('plays', 0)
+          && request.resource.data.get('lastPlayedAt', null) == resource.data.get('lastPlayedAt', null)
+          && validGameStatsVoteChange(gid, resource.data.get('up', 0), resource.data.get('down', 0))
         );
 
       allow delete: if false;
     }
 
     // A player's vote document ID is <uid>_<gameKey>.
+    // Missing votes can be checked by ID; existing vote documents are owner-checked.
     match /votes/{voteId} {
-      allow read: if signedIn() && resource.data.uid == request.auth.uid;
+      allow get: if signedIn() && (resource == null || resource.data.uid == request.auth.uid);
+      allow list: if signedIn() && resource.data.uid == request.auth.uid;
 
-      allow create, update: if signedIn()
+      allow create: if signedIn()
         && request.resource.data.keys().hasOnly(['uid', 'game', 'value'])
+        && request.resource.data.keys().hasAll(['uid', 'game', 'value'])
         && request.resource.data.uid == request.auth.uid
+        && request.resource.data.game is string
+        && request.resource.data.game.size() <= 180
         && voteId == request.auth.uid + '_' + request.resource.data.game
-        && request.resource.data.value in [1, -1];
+        && request.resource.data.value in [1, -1]
+        && validVoteAggregateChange(request.resource.data.game, 0, request.resource.data.value);
 
-      allow delete: if signedIn() && resource.data.uid == request.auth.uid;
+      allow update: if signedIn()
+        && resource.data.uid == request.auth.uid
+        && resource.data.game is string
+        && resource.data.value in [1, -1]
+        && request.resource.data.keys().hasOnly(['uid', 'game', 'value'])
+        && request.resource.data.keys().hasAll(['uid', 'game', 'value'])
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.game == resource.data.game
+        && request.resource.data.value in [1, -1]
+        && request.resource.data.value != resource.data.value
+        && voteId == request.auth.uid + '_' + request.resource.data.game
+        && validVoteAggregateChange(request.resource.data.game, resource.data.value, request.resource.data.value);
+
+      allow delete: if signedIn()
+        && resource.data.uid == request.auth.uid
+        && resource.data.game is string
+        && resource.data.value in [1, -1]
+        && validVoteAggregateChange(resource.data.game, resource.data.value, 0);
     }
   }
 }

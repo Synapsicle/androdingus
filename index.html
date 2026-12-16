@@ -18,6 +18,15 @@
     box-sizing: border-box;
 }
 
+html.reduce-motion *,
+html.reduce-motion *::before,
+html.reduce-motion *::after {
+    scroll-behavior: auto !important;
+    animation-duration: .01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: .01ms !important;
+}
+
 :focus-visible {
     outline: 3px solid #fff;
     outline-offset: 3px;
@@ -291,6 +300,9 @@ select {
     grid-template-columns: repeat(auto-fill, minmax(175px, 1fr));
     gap: 16px;
 }
+
+body.compact-grid #games { grid-template-columns: repeat(auto-fill, minmax(145px, 1fr)); gap: 9px; }
+body.compact-grid .game { padding: 11px; }
 
 .game {
     min-width: 0;
@@ -1005,6 +1017,16 @@ input:focus, textarea:focus, select:focus { border-color: rgba(155,140,255,.7); 
 .skeleton-cover { height: 118px; margin-bottom: 12px; border-radius: 12px; background: #2a3244; }
 .skeleton-line { height: 12px; margin: 8px 0; border-radius: 7px; background: #2a3244; }
 @keyframes shimmer { to { transform: translateX(100%); } }
+html.reduce-motion .skeleton::after { animation: none; transform: none; }
+.settings-options { display: grid; gap: 12px; margin: 12px 0; }
+.settings-options label { display: flex; align-items: flex-start; gap: 10px; padding: 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface-raised); }
+.settings-options input[type="checkbox"] { width: auto; margin: 3px 0 0; }
+.settings-options select { margin-left: auto; }
+.settings-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.notification-group { margin: 14px 0; }
+.notification-group h3 { margin: 0 0 7px; color: var(--muted); font-size: 13px; }
+.skeleton-row { min-height: 58px; margin: 8px 0; border-radius: 12px; }
+.skeleton-row .skeleton-line { display: block; }
 .stats-grid, .collection-grid, .event-grid { display: grid; grid-template-columns: repeat(auto-fit,minmax(180px,1fr)); gap: 12px; }
 .stat-tile, .collection-card, .event-card, .challenge-card, .activity-card { padding: 15px; border: 1px solid var(--line); border-radius: 15px; background: var(--surface-raised); }
 .stat-tile strong { display: block; font-size: 24px; }
@@ -1173,6 +1195,7 @@ input:focus, textarea:focus, select:focus { border-color: rgba(155,140,255,.7); 
         <button type="button" data-app-view="stats"><span class="nav-icon">📈</span><span>Stats</span></button>
         <button type="button" data-app-view="community"><span class="nav-icon">🏘️</span><span>Community</span></button>
         <button type="button" data-app-view="profile"><span class="nav-icon">👤</span><span>Profile</span></button>
+        <button type="button" data-app-view="settings"><span class="nav-icon">⚙️</span><span>Settings</span></button>
     </nav>
     <div class="sidebar-section-label">Browse categories</div>
     <button id="categoryToggle" type="button" aria-controls="categories" aria-expanded="false">☰ Categories</button>
@@ -1218,6 +1241,7 @@ input:focus, textarea:focus, select:focus { border-color: rgba(155,140,255,.7); 
             <option value="played">🔥 Most played</option>
         </select>
         <button class="action" id="random">🎲 Random Game</button>
+        <button class="action ghost" id="shortcutsHelp" type="button" aria-label="Keyboard shortcuts help">? Shortcuts</button>
     </div>
 
     <div id="status" role="status" aria-live="polite" aria-atomic="true">Loading game catalog...</div>
@@ -1356,9 +1380,51 @@ const DEFAULT_REPOSITORY = {
 const CUSTOM_REPOS_KEY = "anderdingus-custom-repositories";
 const DASHBOARD_LAYOUT_KEY = "anderdingus-dashboard-sections";
 const DASHBOARD_RANK_CACHE_KEY = "anderdingus-dashboard-rankings";
+const LOCAL_SETTINGS_KEY = "anderdingus-settings-v1";
 const DASHBOARD_RANK_CACHE_MS = 15 * 60 * 1000;
 const PLAYTIME_PREFIX = "anderdingus-playtime-v1:";
 const MAX_PLAYTIME_SESSION_MS = 2 * 60 * 60 * 1000;
+const DEFAULT_LOCAL_SETTINGS = { reducedMotion: false, compactGrid: false, defaultSort: "default" };
+const SORT_MODES = new Set(["default", "az", "za", "top", "played"]);
+
+function readGuestFavorites() {
+    try {
+        const saved = JSON.parse(localStorage.getItem("anderdingus-favorites") || "[]");
+        return Array.isArray(saved) ? saved.filter(id => typeof id === "string") : [];
+    } catch (error) {
+        console.warn("Could not read saved favorites:", error);
+        return [];
+    }
+}
+
+function readLocalSettings() {
+    try {
+        const saved = JSON.parse(localStorage.getItem(LOCAL_SETTINGS_KEY) || "null");
+        return {
+            reducedMotion: !!saved?.reducedMotion,
+            compactGrid: !!saved?.compactGrid,
+            defaultSort: SORT_MODES.has(saved?.defaultSort) ? saved.defaultSort : "default"
+        };
+    } catch (error) {
+        console.warn("Could not read local settings:", error);
+        return { ...DEFAULT_LOCAL_SETTINGS };
+    }
+}
+
+let appSettings = readLocalSettings();
+
+function applyLocalSettings() {
+    document.documentElement.classList.toggle("reduce-motion", appSettings.reducedMotion);
+    document.body.classList.toggle("compact-grid", appSettings.compactGrid);
+}
+
+function saveLocalSettings() {
+    localStorage.setItem(LOCAL_SETTINGS_KEY, JSON.stringify(appSettings));
+    applyLocalSettings();
+}
+
+applyLocalSettings();
+
 const DASHBOARD_SECTION_OPTIONS = [
     { id: "continue", title: "Continue playing", description: "Your recently played games." },
     { id: "gameOfDay", title: "Game of the Day", description: "A different catalog pick each day." },
@@ -1380,25 +1446,34 @@ let catalogLoadToken = 0;
 let currentCategory = "All";
 let displayedGames = 0;
 const PAGE_SIZE = 60;
-let sortMode = "default";
+let sortMode = appSettings.defaultSort;
 const rankCache = {};
 let rankLoadPromise = null;
 let hashStateToken = 0;
 let searchHashTimer = null;
 
-let favorites = new Set(
-    JSON.parse(localStorage.getItem("anderdingus-favorites") || "[]")
-);
+let favorites = new Set(readGuestFavorites());
 
 let currentUser = null;
 let profile = null;
+let profileLoaded = false;
 let isAdmin = false;
+let pendingGameReportKey = "";
+let appInitialized = false;
+let reportLoginPrompted = false;
+let reportAuthModalToken = null;
 let aiModalState = null;
 let registering = false;
 let syncedFavs = false;
 let friends = [];
 let incoming = [];
+let friendsLoaded = false;
+let incomingLoaded = false;
+let friendsError = "";
+let incomingError = "";
 let notifications = [];
+let notificationsLoaded = false;
+let notificationsError = "";
 let myVotes = new Map();
 let unsubs = [];
 let heartbeat = null;
@@ -1416,6 +1491,7 @@ const gamesContainer = document.getElementById("games");
 const categoriesContainer = document.getElementById("categories");
 const searchInput = document.getElementById("search");
 const sortSel = document.getElementById("sort");
+sortSel.value = sortMode;
 const status = document.getElementById("status");
 const loadMoreButton = document.getElementById("loadMore");
 const dashboardElement = document.getElementById("dashboard");
@@ -1682,7 +1758,7 @@ function checkAchievements() {
     const have = new Set(profile.achievements || []);
     const fresh = ACHIEVEMENTS.filter(a =>
         a.val(profile, ctx) >= a.goal && !have.has(a.id) && !pendingAch.has(a.id)
-    );
+    ).slice(0, 3);
 
     const ref = doc(db, "users", currentUser.uid);
 
@@ -1838,7 +1914,8 @@ function recordPlay(game, viaRandom) {
     // Guests: recent list only, stored locally.
     if (!currentUser || !profile) {
         const recent = [{ k: key, n: name }, ...getRecent().filter(r => r.k !== key)].slice(0, 10);
-        localStorage.setItem(RECENT_KEY, JSON.stringify(recent));
+        try { localStorage.setItem(RECENT_KEY, JSON.stringify(recent)); }
+        catch (error) { console.warn("Could not save guest play history:", error); }
         renderRecent();
         return;
     }
@@ -1981,6 +2058,14 @@ function openModal(...content) {
     modalBody.parentElement.classList.remove("game-player-modal");
     modalBody.parentElement.classList.remove("ai-modal");
     modalBody.replaceChildren(...content);
+    const dialog = modalBody.parentElement;
+    dialog.removeAttribute("aria-labelledby");
+    dialog.setAttribute("aria-label", "Anderdingus Games dialog");
+    const heading = modalBody.querySelector("h1, h2, h3");
+    if (heading) {
+        if (!heading.id) heading.id = `dialog-title-${modalToken}`;
+        dialog.setAttribute("aria-labelledby", heading.id);
+    }
     overlay.hidden = false;
     modalBody.parentElement.scrollTop = 0;
     const token = modalToken;
@@ -1997,6 +2082,8 @@ function closeModal() {
     overlay.hidden = true;
     modalBody.replaceChildren();
     modalRefresh = null;
+    modalBody.parentElement.removeAttribute("aria-labelledby");
+    modalBody.parentElement.setAttribute("aria-label", "Anderdingus Games dialog");
     overlay.classList.remove("game-player-overlay");
     modalBody.parentElement.classList.remove("game-player-modal");
     modalBody.parentElement.classList.remove("ai-modal");
@@ -2030,10 +2117,26 @@ document.addEventListener("keydown", e => {
     if (e.key === "/") {
         e.preventDefault();
         searchInput.focus();
+    } else if (e.key === "?") {
+        e.preventDefault();
+        openShortcutsHelp();
     } else if (e.key.toLowerCase() === "r") {
         document.getElementById("random").click();
     }
 });
+
+document.getElementById("shortcutsHelp").addEventListener("click", openShortcutsHelp);
+
+function openShortcutsHelp() {
+    openModal(h("h2", { id: "shortcutsTitle", textContent: "⌨️ Keyboard shortcuts" }),
+        h("p", { class: "muted", textContent: "Use these shortcuts anywhere outside a text field." }),
+        h("div", { class: "settings-options" },
+            h("p", {}, h("kbd", { textContent: "/" }), " — Focus game search"),
+            h("p", {}, h("kbd", { textContent: "R" }), " — Surprise me with a random game"),
+            h("p", {}, h("kbd", { textContent: "?" }), " — Show this help"),
+            h("p", {}, h("kbd", { textContent: "Esc" }), " — Close the current dialog or return from a game")));
+    document.getElementById("modal").setAttribute("aria-labelledby", "shortcutsTitle");
+}
 
 /* ====================== Auth UI ====================== */
 function friendly(e) {
@@ -2072,6 +2175,8 @@ function openAuth(mode = "login") {
                 if (signup) await register(username.value, email.value.trim(), pass.value);
                 else await signInWithEmailAndPassword(auth, email.value.trim(), pass.value);
                 closeModal();
+                if (profileLoaded && !profile) openUsernamePrompt();
+                else showQueuedGameReport();
             } catch (ex) {
                 err.textContent = friendly(ex);
             } finally {
@@ -2104,6 +2209,8 @@ function openAuth(mode = "login") {
             try {
                 await signInWithPopup(auth, new GoogleAuthProvider());
                 closeModal();
+                if (profileLoaded && !profile) openUsernamePrompt();
+                else showQueuedGameReport();
             } catch (ex) {
                 if (ex.code !== "auth/popup-closed-by-user" && ex.code !== "auth/cancelled-popup-request") {
                     err.textContent = friendly(ex);
@@ -2250,6 +2357,7 @@ function openUsernamePrompt() {
                 try {
                     await claimProfile(user.uid, input.value);
                     closeModal();
+                    showQueuedGameReport();
                 } catch (ex) {
                     err.textContent = friendly(ex);
                 } finally {
@@ -2993,7 +3101,12 @@ function openLeaderboards() {
         list.replaceChildren(h("p", { class: "muted", textContent: "Loading..." }));
 
         try {
-            const snap = await getDocs(query(collection(db, "users"), orderBy(board.f, "desc"), limit(20)));
+            const snap = await getDocs(query(
+                collection(db, "users"),
+                where("profileVisibility", "==", "public"),
+                orderBy(board.f, "desc"),
+                limit(20)
+            ));
             if (token !== modalToken) return;
 
             const rows = snap.docs
@@ -3035,7 +3148,8 @@ async function addUserNotification(uid, data) {
     };
     if (data.notificationId) {
         const notificationRef = doc(db, "users", uid, "notifications", String(data.notificationId).slice(0, 128));
-        if ((await getDoc(notificationRef)).exists()) return;
+        // The recipient's notification collection is private. A deterministic ID makes
+        // creation idempotent without trying to read a document the actor cannot access.
         await setDoc(notificationRef, notification);
         return;
     }
@@ -3053,6 +3167,20 @@ function notificationTime(item) {
     return item.createdAt?.toDate?.().toLocaleString?.() || "Just now";
 }
 
+function notificationTypeLabel(item) {
+    return item.type === "friend_request" ? "Friend requests"
+        : item.type === "friend_accepted" ? "Friend updates"
+        : item.type === "message" ? "Messages"
+        : item.type === "game_invite" || item.type === "game_invite_opened" ? "Game invitations"
+        : item.type === "achievement" || item.type === "level_up" ? "Achievements and levels"
+        : item.type === "profile_comment" ? "Profile comments"
+        : item.type === "post_like" ? "Likes"
+        : item.type === "post_comment" ? "Post comments"
+        : item.type === "challenge" ? "Challenges"
+        : item.type === "announcement" ? "Announcements"
+        : "Other updates";
+}
+
 async function openNotifications() {
     if (!currentUser) {
         openAuth("login");
@@ -3062,7 +3190,23 @@ async function openNotifications() {
     notificationsOpen = true;
     const list = h("div");
     const render = () => {
-        const rows = notifications.map(item => {
+        if (!notificationsLoaded) {
+            list.replaceChildren(...Array.from({ length: 3 }, () => h("div", { class: "item skeleton-row", "aria-hidden": "true" }, h("span", { class: "skeleton" }), h("span", { class: "skeleton" }))));
+            return;
+        }
+        if (notificationsError) {
+            list.replaceChildren(h("p", { class: "err", role: "alert", textContent: `Notifications could not be loaded: ${notificationsError}` }));
+            return;
+        }
+        const groups = new Map();
+        notifications.forEach(item => {
+            const label = notificationTypeLabel(item);
+            if (!groups.has(label)) groups.set(label, []);
+            groups.get(label).push(item);
+        });
+        const rows = [...groups].map(([groupName, items]) => h("section", { class: "notification-group" },
+            h("h3", { textContent: `${groupName} (${items.length})` }),
+            ...items.map(item => {
             const label = item.type === "friend_request" ? "Friend request"
                 : item.type === "friend_accepted" ? "Friend request accepted"
                 : item.type === "message" ? "Direct message"
@@ -3112,8 +3256,9 @@ async function openNotifications() {
                 h("span", { textContent: item.type === "achievement" ? "🏆" : item.type === "game_invite" ? "🎮" : item.type === "challenge" ? "⚔️" : item.type === "post_like" ? "❤️" : item.type === "post_comment" ? "💬" : "🔔", "aria-hidden": "true" }),
                 content,
                 actions.length ? h("div", { class: "row-btns", style: "margin:0" }, actions) : null);
-        });
-        list.replaceChildren(...(rows.length ? rows : [h("p", { class: "muted", textContent: "You're all caught up." })]));
+        })));
+        list.replaceChildren(...(rows.length ? rows : [h("p", { class: "empty-state", textContent: "You're all caught up. New activity will appear here." })]));
+        markAll.disabled = !notifications.some(item => !item.read);
     };
 
     const markAll = btn("Mark all read", async () => {
@@ -3133,9 +3278,16 @@ function startNotifications(uid) {
     const q = query(collection(db, "users", uid, "notifications"), orderBy("createdAt", "desc"), limit(30));
     unsubs.push(onSnapshot(q, snap => {
         notifications = snap.docs.map(item => ({ id: item.id, ...item.data() }));
+        notificationsLoaded = true;
+        notificationsError = "";
         renderNotificationBadge();
         if (notificationsOpen && modalRefresh) modalRefresh();
-    }, error => console.warn("Notification listener error:", error)));
+    }, error => {
+        notificationsLoaded = true;
+        notificationsError = friendly(error);
+        console.warn("Notification listener error:", error);
+        if (notificationsOpen && modalRefresh) modalRefresh();
+    }));
 }
 
 function openGameInvite(uid) {
@@ -3699,8 +3851,19 @@ function openFriends() {
 
     openModal(h("h2", { textContent: "👥 Friends" }), addForm, err, list);
     const token = modalToken;
+    const renderFriendSkeletons = () => Array.from({ length: 3 }, () => {
+        const content = h("div", { class: "grow" },
+            h("div", { class: "skeleton skeleton-line", style: "width:58%" }),
+            h("div", { class: "skeleton skeleton-line", style: "width:34%" }));
+        return h("div", { class: "item skeleton-row", "aria-hidden": "true" }, content);
+    });
+    list.replaceChildren(...renderFriendSkeletons());
 
     const render = async () => {
+        if (!friendsLoaded && !incomingLoaded) {
+            list.replaceChildren(...renderFriendSkeletons());
+            return;
+        }
         await loadProfiles([...friends.map(f => f.uid), ...incoming.map(request => request.from), ...(profile?.blocked || [])]);
         if (token !== modalToken) return;
 
@@ -3748,6 +3911,8 @@ function openFriends() {
         });
 
         list.replaceChildren(
+            friendsError ? h("p", { class: "err", role: "alert", textContent: `Friends could not be loaded: ${friendsError}` }) : null,
+            incomingError ? h("p", { class: "err", role: "alert", textContent: `Friend requests could not be loaded: ${incomingError}` }) : null,
             visibleIncoming.length ? h("h3", { textContent: `Requests (${visibleIncoming.length})` }) : null,
             ...reqRows,
             h("h3", { textContent: `Friends (${visibleFriends.length})` }),
@@ -4066,23 +4231,27 @@ async function openReports() {
 
         list.replaceChildren(...snap.docs.map(d => {
             const r = d.data();
-            const row = h("div", { class: "item" },
-                h("div", { class: "grow" },
-                    h("b", { textContent: r.reportedName }),
-                    h("div", { class: "muted", textContent: r.text })
-                ),
-                btn("Delete msg", async () => {
-                    await adminDeleteMessage(r.messageId);
-                    await deleteDoc(doc(db, "reports", d.id))
-                        .catch(error => console.warn("Could not remove the resolved report:", error));
-                    row.remove();
-                }, "action small danger"),
-                btn("Dismiss", async () => {
+            const gameIssue = r.type === "game_issue";
+            const issueNames = { dead_link: "Dead link", blocked_embed: "Blocked or blank", wrong_category: "Wrong category" };
+            const details = gameIssue
+                ? `Reported by ${r.reporterName || "Player"} · ${issueNames[r.issue] || "Game issue"} · ${r.category || "Other"}${r.gameUrl ? ` · ${r.gameUrl}` : ""}`
+                : r.text || "No report details provided.";
+            const content = h("div", { class: "grow" },
+                h("b", { textContent: gameIssue ? (r.gameName || "Unlisted game") : (r.reportedName || "Reported message") }),
+                h("div", { class: "muted", textContent: details })
+            );
+            const actions = [];
+            if (!gameIssue && r.messageId) actions.push(btn("Delete msg", async () => {
+                await adminDeleteMessage(r.messageId);
+                await deleteDoc(doc(db, "reports", d.id));
+                row.remove();
+            }, "action small danger"));
+            actions.push(btn("Dismiss", async () => {
                     await deleteDoc(doc(db, "reports", d.id))
                         .catch(error => console.warn("Could not dismiss the report:", error));
                     row.remove();
-                })
-            );
+                }));
+            const row = h("div", { class: "item" }, content, ...actions);
             return row;
         }));
     } catch (ex) {
@@ -4487,12 +4656,19 @@ function teardown() {
     unsubs = [];
     stopHeartbeat();
     profile = null;
+    profileLoaded = false;
     knownProfileLevel = null;
     isAdmin = false;
     syncedFavs = false;
     friends = [];
     incoming = [];
+    friendsLoaded = false;
+    incomingLoaded = false;
+    friendsError = "";
+    incomingError = "";
     notifications = [];
+    notificationsLoaded = false;
+    notificationsError = "";
     notificationsOpen = false;
     myVotes = new Map();
     chatDocs = [];
@@ -4505,6 +4681,12 @@ function teardown() {
 onAuthStateChanged(auth, user => {
     teardown();
     currentUser = user;
+    if (user) {
+        if (reportAuthModalToken === modalToken && !overlay.hidden) closeModal();
+        reportAuthModalToken = null;
+        reportLoginPrompted = false;
+    }
+    showQueuedGameReport();
     if (aiModalState && aiModalState.uid !== user?.uid) closeModal();
 
     if (user) {
@@ -4513,6 +4695,7 @@ onAuthStateChanged(auth, user => {
         // Profile
         unsubs.push(onSnapshot(doc(db, "users", user.uid), snap => {
             const previousLevel = knownProfileLevel;
+            profileLoaded = true;
             profile = snap.exists() ? snap.data() : null;
             renderAccountButton();
 
@@ -4521,6 +4704,7 @@ onAuthStateChanged(auth, user => {
                 if (!registering && overlay.hidden) openUsernamePrompt();
                 return;
             }
+            showQueuedGameReport();
 
             const nextLevel = getStats(profile).level;
             if (previousLevel !== null && nextLevel > previousLevel) {
@@ -4539,16 +4723,21 @@ onAuthStateChanged(auth, user => {
 
             if (!syncedFavs) {
                 syncedFavs = true;
-                const local = JSON.parse(localStorage.getItem("anderdingus-favorites") || "[]");
+                const local = readGuestFavorites();
                 const extra = local.filter(id => !cloud.has(id));
 
                 if (extra.length) {
                     updateDoc(doc(db, "users", user.uid), { favorites: arrayUnion(...extra) })
+                        .then(() => {
+                            try { localStorage.removeItem("anderdingus-favorites"); }
+                            catch (error) { console.warn("Could not clear synced guest favorites:", error); }
+                        })
                         .catch(error => console.warn("Could not sync guest favorites:", error));
                     extra.forEach(id => cloud.add(id));
+                } else {
+                    try { localStorage.removeItem("anderdingus-favorites"); }
+                    catch (error) { console.warn("Could not clear synced guest favorites:", error); }
                 }
-
-                localStorage.removeItem("anderdingus-favorites");
             }
 
             if (!sameSet(cloud, favorites)) {
@@ -4584,19 +4773,33 @@ onAuthStateChanged(auth, user => {
         // Friends list
         unsubs.push(onSnapshot(collection(db, "users", user.uid, "friends"), snap => {
             friends = snap.docs.map(d => ({ uid: d.id, ...d.data() }));
+            friendsLoaded = true;
+            friendsError = "";
             checkAchievements();
             loadDashboardFriends();
             if (modalRefresh) modalRefresh();
-        }, error => console.warn("Friends listener error:", error)));
+        }, error => {
+            friendsLoaded = true;
+            friendsError = friendly(error);
+            console.warn("Friends listener error:", error);
+            if (modalRefresh) modalRefresh();
+        }));
 
         // Incoming friend requests
         unsubs.push(onSnapshot(
             query(collection(db, "friendRequests"), where("to", "==", user.uid), where("status", "==", "pending")),
             snap => {
                 incoming = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+                incomingLoaded = true;
+                incomingError = "";
                 renderFriendBadge();
                 if (modalRefresh) modalRefresh();
-            }, error => console.warn("Friend request listener error:", error)
+            }, error => {
+                incomingLoaded = true;
+                incomingError = friendly(error);
+                console.warn("Friend request listener error:", error);
+                if (modalRefresh) modalRefresh();
+            }
         ));
 
         // Requests I sent that were accepted: create my side of the friendship
@@ -4623,7 +4826,7 @@ onAuthStateChanged(auth, user => {
     } else {
         renderChatLoggedOut();
         document.documentElement.style.setProperty("--accent", "#5986da");
-        favorites = new Set(JSON.parse(localStorage.getItem("anderdingus-favorites") || "[]"));
+        favorites = new Set(readGuestFavorites());
 
         if (allGames.length) filterGames();
         renderDaily();
@@ -4730,14 +4933,19 @@ async function fetchRepositoryGames(repo) {
         const games = data.games.filter(game =>
             game && typeof game === "object" &&
             String(game.name || "").trim() &&
+            String(game.name || "").trim().length <= 120 &&
             typeof (game.file || game.url) === "string" &&
-            String(game.file || game.url || "").trim()
+            String(game.file || game.url || "").trim() &&
+            String(game.file || game.url || "").trim().length <= 2000 &&
+            String(game.id ?? game.slug ?? "").length <= 160
         ).map(game => ({
             ...game,
             name: String(game.name).trim(),
             file: String(game.file || game.url).trim(),
-            category: String(game.category || "Other"),
-            tags: Array.isArray(game.tags) ? game.tags : [],
+            category: String(game.category || "Other").slice(0, 40),
+            tags: Array.isArray(game.tags)
+                ? game.tags.slice(0, 12).map(tag => String(tag).trim().slice(0, 32)).filter(Boolean)
+                : [],
             repoId: repo.id === "official" ? undefined : repo.id,
             repoName: repo.name,
             repoBase: repo.baseUrl
@@ -5040,8 +5248,6 @@ sortSel.addEventListener("change", async () => {
     filterGames();
 });
 
-const SORT_MODES = new Set(["default", "az", "za", "top", "played"]);
-
 function writeHashState() {
     const params = new URLSearchParams();
     if (currentCategory !== "All") params.set("cat", currentCategory);
@@ -5058,7 +5264,7 @@ function restoreHashState() {
     const hasCategory = ["All", "Favorites"].includes(requestedCategory) || allGames.some(game => game.category === requestedCategory);
     currentCategory = allGames.length && !hasCategory ? "All" : requestedCategory;
     searchInput.value = params.get("q") || "";
-    sortMode = SORT_MODES.has(params.get("sort")) ? params.get("sort") : "default";
+    sortMode = SORT_MODES.has(params.get("sort")) ? params.get("sort") : appSettings.defaultSort;
     sortSel.value = sortMode;
 
     document.querySelectorAll(".category").forEach(button => {
@@ -5347,10 +5553,14 @@ function toggleFavorite(id) {
         updateDoc(doc(db, "users", currentUser.uid), updates)
             .catch(err => console.warn("Favorite sync failed:", err));
     } else {
-        localStorage.setItem(
-            "anderdingus-favorites",
-            JSON.stringify([...favorites])
-        );
+        try {
+            localStorage.setItem(
+                "anderdingus-favorites",
+                JSON.stringify([...favorites])
+            );
+        } catch (error) {
+            console.warn("Could not save guest favorites:", error);
+        }
     }
 
     filterGames();
@@ -5374,6 +5584,70 @@ function resolveGameURL(game) {
         throw new Error("This game has an invalid launch URL.");
     }
     return gameURL;
+}
+
+function showQueuedGameReport() {
+    if (!appInitialized || !pendingGameReportKey) return;
+    if (!currentUser) {
+        if (!reportLoginPrompted) {
+            reportLoginPrompted = true;
+            openAuth("login");
+            reportAuthModalToken = modalToken;
+        }
+        return;
+    }
+    if (!profile || !overlay.hidden) return;
+    const key = pendingGameReportKey;
+    pendingGameReportKey = "";
+    const game = allGames.find(candidate => gameKey(candidate) === key);
+    if (!game) {
+        toast("That game is no longer in the loaded catalog, so it cannot be reported from this link.");
+        return;
+    }
+    openGameReport(game);
+}
+
+function openGameReport(game) {
+    if (!currentUser) {
+        openAuth("login");
+        return;
+    }
+    let gameURL;
+    try { gameURL = resolveGameURL(game); }
+    catch (error) { toast(error.message); return; }
+
+    const issueType = h("select", { "aria-label": "Broken game issue" },
+        h("option", { value: "dead_link", textContent: "Dead link" }),
+        h("option", { value: "blocked_embed", textContent: "Blocked or blank game" }),
+        h("option", { value: "wrong_category", textContent: "Wrong category" }));
+    const errorMessage = h("p", { class: "err", role: "alert" });
+    const submit = h("button", { class: "action", type: "submit", textContent: "Send report" });
+    const form = h("form", { class: "form", async onsubmit(event) {
+        event.preventDefault();
+        errorMessage.textContent = "";
+        submit.disabled = true;
+        try {
+            await addDoc(collection(db, "reports"), {
+                type: "game_issue", reporter: currentUser.uid,
+                reporterName: String(profile?.username || "Player").slice(0, 20),
+                gameId: sk(game), gameKey: gameKey(game),
+                gameName: String(game.name || "").slice(0, 80),
+                category: String(game.category || "Other").slice(0, 40),
+                issue: issueType.value, repoId: game.repoId || "official",
+                gameUrl: gameURL.href, createdAt: serverTimestamp()
+            });
+            closeModal();
+            toast("Thanks, the game issue was reported.");
+        } catch (error) {
+            errorMessage.textContent = friendly(error);
+        } finally {
+            submit.disabled = false;
+        }
+    } }, issueType, submit, errorMessage);
+
+    openModal(h("h2", { id: "gameReportTitle", textContent: "⚑ Report broken game" }),
+        h("p", { class: "muted", textContent: `Tell us what went wrong with ${String(game.name || "this game").slice(0, 80)}. Reports go to the existing game moderation queue.` }), form);
+    document.getElementById("modal").setAttribute("aria-labelledby", "gameReportTitle");
 }
 
 function openGamePlayer(game, viaRandom = false) {
@@ -5681,17 +5955,17 @@ function openGameInNewTab(game, viaRandom = false) {
     <style>
         *{box-sizing:border-box}html,body{width:100%;height:100%;margin:0;overflow:hidden;background:#080b12;color:#f4f5ff;font:14px/1.45 system-ui,-apple-system,Segoe UI,sans-serif}
         body{display:block}.bar{position:fixed;z-index:2;top:10px;right:10px;left:10px;display:flex;align-items:center;gap:12px;min-height:44px;padding:5px 12px;border:1px solid #343b50;border-radius:12px;background:rgba(17,23,37,.9);box-shadow:0 8px 26px #0006;backdrop-filter:blur(12px);opacity:.84;transition:opacity .2s}.bar:hover,.bar:focus-within{opacity:1}
-        .bar{border-color:transparent;background:transparent;box-shadow:none;backdrop-filter:none;pointer-events:none}.bar a,.bar button{pointer-events:auto}
+        .bar{border-color:transparent;background:transparent;box-shadow:none;backdrop-filter:none;pointer-events:none;overflow-x:auto;scrollbar-width:thin}.bar a,.bar button{pointer-events:auto}
         .name{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:750}.meta{color:#9da8bf;font-size:12px}.spacer{flex:1}.stage{position:fixed;inset:0;min-height:0}.game-frame{width:100%;height:100%;border:0;background:#080b12}
         a,.bar button,.fallback button{padding:7px 10px;border:1px solid #343b50;border-radius:8px;background:#1a2131;color:#f4f5ff;text-decoration:none;font:inherit;white-space:nowrap;cursor:pointer}
         a:hover,.bar button:hover,.fallback button:hover{border-color:#9b8cff;background:#252b3e}.loading{position:absolute;z-index:1;top:50%;left:50%;transform:translate(-50%,-50%);padding:12px 16px;border:1px solid #343b50;border-radius:10px;background:#111725;color:#dce1f0}.loading[hidden]{display:none}
         .fallback{position:absolute;z-index:3;right:14px;bottom:14px;left:14px;max-width:760px;margin:auto;padding:14px 16px;border:1px solid #45416f;border-radius:13px;background:rgba(17,23,37,.97);box-shadow:0 14px 45px #0008}
         .fallback[hidden]{display:none}.fallback p{margin:5px 0 11px;color:#c5ccdd}.fallback-actions{display:flex;gap:8px;flex-wrap:wrap}
-        @media(max-width:600px){.bar{top:6px;right:6px;left:6px;min-height:42px;gap:6px;padding:5px}.meta{display:none}.bar a,.bar button{padding:6px;font-size:12px}}
+        @media(max-width:600px){.bar{top:6px;right:6px;left:6px;min-height:42px;gap:4px;padding:5px}.meta{display:none}.bar a,.bar button{padding:5px 6px;font-size:11px}}
     </style>
 </head>
 <body>
-    <header class="bar"><strong class="name" id="gameName"></strong><span class="meta" id="gameCategory"></span><span class="spacer"></span><a id="returnLink">← Anderdingus</a><button type="button" id="helpToggle" aria-expanded="false" aria-controls="fallbackPanel">Game not loading?</button><button type="button" id="fullscreenButton">⛶ Fullscreen</button></header>
+    <header class="bar"><strong class="name" id="gameName"></strong><span class="meta" id="gameCategory"></span><span class="spacer"></span><a id="returnLink" aria-label="Return to Anderdingus Games">← Anderdingus</a><button type="button" id="helpToggle" aria-expanded="false" aria-controls="fallbackPanel">Help</button><button type="button" id="muteButton" aria-pressed="false" title="Mute compatible in-game audio">Mute</button><button type="button" id="openGameButton" title="Open the original game page in a new tab">Open tab</button><button type="button" id="reportButton" title="Report this game as broken">Report</button><button type="button" id="fullscreenButton" aria-label="Toggle fullscreen">⛶ Fullscreen</button></header>
     <main class="stage">
         <iframe class="game-frame" id="gameFrame" sandbox="allow-scripts allow-forms allow-popups allow-downloads allow-pointer-lock allow-presentation" allow="autoplay; fullscreen; gamepad" allowfullscreen referrerpolicy="strict-origin-when-cross-origin" title="Browser game"></iframe>
         <div class="loading" id="loadingPanel" role="status">Loading game…</div>
@@ -5707,6 +5981,7 @@ function openGameInNewTab(game, viaRandom = false) {
             event.preventDefault();
             playerTab.location.replace(launcherReturnUrl.href);
         };
+        const leavePlayer = () => playerTab.location.replace(launcherReturnUrl.href);
         const returnLink = playerDocument.getElementById("returnLink");
         const returnLinkPanel = playerDocument.getElementById("returnLinkPanel");
         returnLink.href = launcherReturnUrl.href;
@@ -5722,6 +5997,10 @@ function openGameInNewTab(game, viaRandom = false) {
         const loadingPanel = playerDocument.getElementById("loadingPanel");
         const retryButton = playerDocument.getElementById("retryButton");
         const fullscreenButton = playerDocument.getElementById("fullscreenButton");
+        const muteButton = playerDocument.getElementById("muteButton");
+        const openGameButton = playerDocument.getElementById("openGameButton");
+        const reportButton = playerDocument.getElementById("reportButton");
+        let gameMuted = false;
         let activeRequest = null;
         let loadAttempt = 0;
         let frameLoadTimeout = null;
@@ -5737,11 +6016,44 @@ function openGameInNewTab(game, viaRandom = false) {
         };
         // The game frame has an opaque origin, so report only validated errors via postMessage.
         playerTab.addEventListener("message", event => {
-            if (event.source !== frame.contentWindow || event.origin !== "null"
-                || event.data?.type !== "anderdingus-game-error" || event.data.attempt !== loadAttempt) return;
+            if (event.source !== frame.contentWindow || event.origin !== "null") return;
+            if (event.data?.type === "anderdingus-player-escape") {
+                leavePlayer();
+                return;
+            }
+            if (event.data?.type === "anderdingus-mute-state") {
+                muteButton.title = event.data.available
+                    ? (gameMuted ? "Compatible in-game audio is muted" : "Compatible in-game audio is on")
+                    : "This game does not expose audio/video elements for the mute control.";
+                return;
+            }
+            if (event.data?.type !== "anderdingus-game-error" || event.data.attempt !== loadAttempt) return;
             loadErrorMessage = String(event.data.message || "The game reported a loading error.").slice(0, 300);
             console.warn("Game resource/runtime error:", loadErrorMessage);
             showFallback(loadErrorMessage, "Some game content may be unavailable");
+        });
+        playerDocument.addEventListener("keydown", event => {
+            if (event.key === "Escape") {
+                event.preventDefault();
+                leavePlayer();
+            }
+        });
+        muteButton.addEventListener("click", () => {
+            gameMuted = !gameMuted;
+            muteButton.textContent = gameMuted ? "Unmute" : "Mute";
+            muteButton.setAttribute("aria-pressed", String(gameMuted));
+            frame.contentWindow.postMessage({ type: "anderdingus-set-muted", muted: gameMuted }, "*");
+        });
+        openGameButton.addEventListener("click", () => {
+            const opened = playerTab.open(gameURL.href, "_blank", "noopener,noreferrer");
+            if (!opened) showFallback("Your browser blocked the new game tab. Allow pop-ups to open the original game page.", "New tab blocked");
+        });
+        reportButton.addEventListener("click", () => {
+            const reportURL = new URL(launcherReturnUrl.href);
+            reportURL.searchParams.delete(returnMarker);
+            reportURL.searchParams.set("_anderdingus_report", gameKey(game));
+            const opened = playerTab.open(reportURL.href, "_blank", "noopener,noreferrer");
+            if (!opened) showFallback("Your browser blocked the report form. Allow pop-ups, then try Report again.", "Report form blocked");
         });
         const loadGame = async () => {
             const attempt = ++loadAttempt;
@@ -5792,6 +6104,9 @@ function openGameInNewTab(game, viaRandom = false) {
                 const hasContentSecurityPolicy = response.headers.has("content-security-policy")
                     || /<meta\b[^>]*http-equiv\s*=\s*["']?content-security-policy/i.test(html);
                 const reporterScript = [
+                    'var anderdingusMuted=false;function applyAnderdingusMute(){var media=document.querySelectorAll("audio,video");media.forEach(function(element){element.muted=anderdingusMuted;});return media.length>0;}window.addEventListener("message",function(event){if(event.source!==parent||event.data?.type!=="anderdingus-set-muted")return;anderdingusMuted=!!event.data.muted;var available=applyAnderdingusMute();parent.postMessage({type:"anderdingus-mute-state",muted:anderdingusMuted,available:available},"*");});',
+                    'new MutationObserver(function(){applyAnderdingusMute();}).observe(document.documentElement,{childList:true,subtree:true});',
+                    'window.addEventListener("keydown",function(event){if(event.key==="Escape")parent.postMessage({type:"anderdingus-player-escape"},"*");},true);',
                     'window.addEventListener("error",function(event){',
                     'var target=event.target;',
                     `if(target&&target!==window){var resource=target.src||target.href||target.tagName;parent.postMessage({type:"anderdingus-game-error",attempt:${attempt},message:"A game resource failed to load"+(resource?": "+resource:"")},"*");return;}`,
@@ -5866,6 +6181,7 @@ function openGameInNewTab(game, viaRandom = false) {
         retryButton.addEventListener("click", loadGame);
         const updateFullscreenButton = () => {
             fullscreenButton.textContent = playerDocument.fullscreenElement ? "⛶ Exit fullscreen" : "⛶ Fullscreen";
+            fullscreenButton.setAttribute("aria-label", playerDocument.fullscreenElement ? "Exit fullscreen" : "Enter fullscreen");
         };
         playerDocument.addEventListener("fullscreenchange", updateFullscreenButton);
         fullscreenButton.addEventListener("click", async () => {
@@ -6131,7 +6447,10 @@ async function openCustomCollections() {
                     name: after.name, description: after.description, visibility: after.visibility,
                     games: after.games, updatedAt: serverTimestamp()
                 });
-                else await deleteDoc(doc(db, "collections", before.id));
+                else {
+                    await deleteDoc(doc(db, "collections", before.id));
+                    rows = rows.filter(item => item.id !== before.id);
+                }
             } else {
                 const next = rows.map(item => item.id === before.id ? after : item).filter(Boolean);
                 rows = next;
@@ -6245,12 +6564,21 @@ function openGameDetails(game) {
         toggleFavorite(gameKey(game));
         favorite.textContent = favorites.has(gameKey(game)) ? "⭐ Favorited" : "☆ Favorite";
     }, "action small ghost");
-    const related = allGames.filter(item => item !== game && item.category === game.category).slice(0, 5);
+    const gameTags = new Set((Array.isArray(game.tags) ? game.tags : String(game.tags || "").split(/[\s,]+/))
+        .map(tag => String(tag).trim().toLowerCase()).filter(Boolean));
+    const related = allGames.filter(item => item !== game).map(item => {
+        const tags = Array.isArray(item.tags) ? item.tags : String(item.tags || "").split(/[\s,]+/);
+        const sharedTags = tags.filter(tag => gameTags.has(String(tag).trim().toLowerCase())).length;
+        const score = (item.category === game.category ? 3 : 0) + sharedTags;
+        return { item, score };
+    }).filter(row => row.score > 0)
+        .sort((a, b) => b.score - a.score || String(a.item.name).localeCompare(String(b.item.name)))
+        .slice(0, 5).map(row => row.item);
     openModal(h("h2", { textContent: String(game.name || "Browser game").slice(0, 100) }),
         cover, h("div", { class: "game-detail-meta" }, metadata),
         h("p", { class: "game-detail-description", textContent: description }),
         h("div", { class: "row-btns" }, btn("▶ Play", () => launchGame(game), "action"), favorite),
-        related.length ? h("section", { class: "group-section" }, h("h3", { textContent: "More in this category" }), h("div", { class: "dashboard-shelf" }, related.map(item => dashboardGameCard(item)))) : null
+        related.length ? h("section", { class: "group-section" }, h("h3", { textContent: "Similar games" }), h("div", { class: "dashboard-shelf" }, related.map(item => dashboardGameCard(item)))) : null
     );
 }
 
@@ -6487,6 +6815,11 @@ async function openSocialFeed(focusPostId = "") {
 
     const list = h("div", { class: "community-feed", "aria-live": "polite" });
     const status = h("p", { class: "community-feed-loading", role: "status", textContent: "Loading community activity…" });
+    const feedSkeletons = () => Array.from({ length: 3 }, () => h("article", { class: "community-post skeleton-row", "aria-hidden": "true" },
+        h("div", { class: "skeleton skeleton-line", style: "width:28%" }),
+        h("div", { class: "skeleton skeleton-line", style: "width:82%" }),
+        h("div", { class: "skeleton skeleton-line", style: "width:58%" })));
+    list.replaceChildren(...feedSkeletons());
     const composeType = h("select", { "aria-label": "Post type" },
         h("option", { value: "post", textContent: "💬 Post" }),
         h("option", { value: "recommendation", textContent: "🎮 Game recommendation" }),
@@ -7038,8 +7371,9 @@ async function openSocialFeed(focusPostId = "") {
         const items = getFeedItems();
         const focusedIndex = focusPostId ? items.findIndex(item => item.id === focusPostId) : -1;
         const shown = items.slice(0, Math.max(visibleCount, focusedIndex + 1));
-        list.replaceChildren(...(shown.length ? shown.map(communityCard) : []));
-        if (sourcesLoading && !shown.length && !publicError) {
+        const loading = sourcesLoading && !shown.length && !publicError;
+        list.replaceChildren(...(loading ? feedSkeletons() : shown.map(communityCard)));
+        if (loading) {
             status.className = "community-feed-loading";
             status.textContent = "Loading community activity…";
         } else if (publicError && !shown.length) {
@@ -7988,6 +8322,176 @@ async function openAIAssistant() {
     refreshAISettings();
 }
 
+function localAppDataForExport() {
+    const data = {};
+    try {
+        for (let index = 0; index < localStorage.length; index++) {
+            const key = localStorage.key(index);
+            if (!key?.startsWith("anderdingus-")) continue;
+            const value = localStorage.getItem(key);
+            try { data[key] = JSON.parse(value); }
+            catch { data[key] = value; }
+        }
+    } catch (error) {
+        data._localStorageUnavailable = friendly(error);
+    }
+    return data;
+}
+
+function exportRows(snapshot) {
+    return snapshot.docs.map(item => ({ id: item.id, ...item.data() }));
+}
+
+async function exportMyData(button, errorMessage) {
+    button.disabled = true;
+    errorMessage.textContent = "Preparing your JSON export…";
+    try {
+        let firestoreData = null;
+        if (currentUser) {
+            const uid = currentUser.uid;
+            const [user, friendsSnap, activitySnap, notificationsSnap, conversationsSnap, collectionsSnap, postsSnap, votesSnap] = await Promise.all([
+                getDoc(doc(db, "users", uid)),
+                getDocs(query(collection(db, "users", uid, "friends"), limit(100))),
+                getDocs(query(collection(db, "users", uid, "activity"), limit(100))),
+                getDocs(query(collection(db, "users", uid, "notifications"), limit(100))),
+                getDocs(query(collection(db, "users", uid, "aiConversations"), limit(25))),
+                getDocs(query(collection(db, "collections"), where("ownerUid", "==", uid), limit(100))),
+                getDocs(query(collection(db, "communityPosts"), where("ownerUid", "==", uid), limit(100))),
+                getDocs(query(collection(db, "votes"), where("uid", "==", uid), limit(100)))
+            ]);
+            const conversations = await Promise.all(conversationsSnap.docs.map(async conversation => {
+                const messages = await getDocs(query(collection(db, "users", uid, "aiConversations", conversation.id, "messages"), limit(100)));
+                return { id: conversation.id, ...conversation.data(), messages: exportRows(messages) };
+            }));
+            firestoreData = {
+                profile: user.exists() ? user.data() : null,
+                friends: exportRows(friendsSnap),
+                activity: exportRows(activitySnap),
+                notifications: exportRows(notificationsSnap),
+                aiConversations: conversations,
+                collections: exportRows(collectionsSnap),
+                communityPosts: exportRows(postsSnap),
+                votes: exportRows(votesSnap),
+                note: "Firestore export includes up to 100 documents per collection, 25 AI conversations, and 100 messages per conversation."
+            };
+        }
+
+        const payload = {
+            format: "anderdingus-user-data-v1",
+            exportedAt: new Date().toISOString(),
+            account: currentUser ? { uid: currentUser.uid, email: currentUser.email || "" } : null,
+            browserLocalData: localAppDataForExport(),
+            firestoreData
+        };
+        const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
+        const downloadUrl = URL.createObjectURL(blob);
+        const link = h("a", { href: downloadUrl, download: `anderdingus-data-${new Date().toISOString().slice(0, 10)}.json` });
+        document.body.append(link);
+        link.click();
+        link.remove();
+        setTimeout(() => URL.revokeObjectURL(downloadUrl), 1000);
+        errorMessage.textContent = "Your export has been downloaded.";
+    } catch (error) {
+        errorMessage.textContent = `Export failed: ${friendly(error)}`;
+    } finally {
+        button.disabled = false;
+    }
+}
+
+async function clearLocalAppData(message) {
+    if (!confirm("Clear Anderdingus data saved in this browser? Your Firebase account, cloud profile, friends, and cloud collections will not be deleted.")) return;
+    try {
+        const keys = [];
+        for (let index = 0; index < localStorage.length; index++) {
+            const key = localStorage.key(index);
+            if (key?.startsWith("anderdingus-")) keys.push(key);
+        }
+        keys.forEach(key => localStorage.removeItem(key));
+        appSettings = { ...DEFAULT_LOCAL_SETTINGS };
+        visibleDashboardSections = [...DEFAULT_DASHBOARD_SECTIONS];
+        dashboardRank = { mostPlayed: [], trending: [], loaded: false, error: false, at: 0 };
+        dashboardRankPromise = null;
+        customRepositories = [];
+        if (!currentUser) favorites = new Set();
+        sortMode = appSettings.defaultSort;
+        sortSel.value = sortMode;
+        currentCategory = "All";
+        searchInput.value = "";
+        document.querySelectorAll(".category").forEach(button => {
+            const selected = button.dataset.category === "All";
+            button.classList.toggle("active", selected);
+            button.setAttribute("aria-pressed", String(selected));
+        });
+        applyLocalSettings();
+        writeHashState();
+        renderRecent();
+        await reloadCatalogs();
+        message.textContent = "Browser-saved Anderdingus data was cleared. Signed-in cloud data is unchanged.";
+    } catch (error) {
+        message.textContent = `Could not clear local data: ${friendly(error)}`;
+    }
+}
+
+function openSettings() {
+    const reducedMotion = h("input", { type: "checkbox", checked: appSettings.reducedMotion, "aria-label": "Reduce motion" });
+    const compactGrid = h("input", { type: "checkbox", checked: appSettings.compactGrid, "aria-label": "Use compact game grid" });
+    const defaultSort = h("select", { "aria-label": "Default game sort" },
+        h("option", { value: "default", textContent: "Catalog order" }),
+        h("option", { value: "az", textContent: "Name: A to Z" }),
+        h("option", { value: "za", textContent: "Name: Z to A" }),
+        h("option", { value: "top", textContent: "Top rated" }),
+        h("option", { value: "played", textContent: "Most played" }));
+    defaultSort.value = appSettings.defaultSort;
+    const message = h("p", { class: "muted", role: "status", "aria-live": "polite" });
+    const exportButton = btn("⬇ Export my data (JSON)", () => exportMyData(exportButton, message), "action small");
+    const clearButton = btn("Clear local data", () => clearLocalAppData(message), "action small danger");
+
+    const savePreference = (key, value, input) => {
+        const previous = appSettings[key];
+        appSettings[key] = value;
+        try {
+            saveLocalSettings();
+            message.textContent = "Preference saved on this device.";
+        } catch (error) {
+            appSettings[key] = previous;
+            input.checked = previous;
+            applyLocalSettings();
+            message.textContent = `Could not save this preference: ${friendly(error)}`;
+        }
+    };
+    reducedMotion.addEventListener("change", () => savePreference("reducedMotion", reducedMotion.checked, reducedMotion));
+    compactGrid.addEventListener("change", () => savePreference("compactGrid", compactGrid.checked, compactGrid));
+    defaultSort.addEventListener("change", async () => {
+        const previous = appSettings.defaultSort;
+        appSettings.defaultSort = defaultSort.value;
+        try { saveLocalSettings(); }
+        catch (error) {
+            appSettings.defaultSort = previous;
+            defaultSort.value = previous;
+            message.textContent = `Could not save this preference: ${friendly(error)}`;
+            return;
+        }
+        sortMode = appSettings.defaultSort;
+        sortSel.value = sortMode;
+        if (sortMode === "top" || sortMode === "played") {
+            try { await loadRank(sortMode); }
+            catch (error) { message.textContent = `Community ranking unavailable: ${friendly(error)}`; }
+        }
+        writeHashState();
+        filterGames();
+        message.textContent = "Default sort saved on this device.";
+    });
+
+    openModal(h("h2", { id: "settingsTitle", textContent: "⚙️ Settings" }),
+        h("p", { class: "muted", textContent: "These preferences are saved in this browser. Clearing local data does not delete your Firebase account or cloud data." }),
+        h("div", { class: "settings-options" },
+            h("label", {}, h("span", {}, h("strong", { textContent: "Reduced motion" }), h("small", { class: "muted", textContent: "Minimize animations and transitions." })), reducedMotion),
+            h("label", {}, h("span", {}, h("strong", { textContent: "Compact game grid" }), h("small", { class: "muted", textContent: "Fit more game cards on screen." })), compactGrid),
+            h("label", {}, h("span", {}, h("strong", { textContent: "Default sort" }), defaultSort)),
+            h("div", { class: "settings-actions" }, exportButton, clearButton), message));
+    document.getElementById("modal").setAttribute("aria-labelledby", "settingsTitle");
+}
+
 function navigateApp(view) {
     document.querySelectorAll(".primary-nav [data-app-view]").forEach(button => {
         button.classList.toggle("active", button.dataset.appView === view);
@@ -7996,7 +8500,7 @@ function navigateApp(view) {
     sidebar?.classList.remove("categories-open");
     document.getElementById("categoryToggle")?.setAttribute("aria-expanded", "false");
     if (view === "home") {
-        currentCategory = "All"; searchInput.value = ""; sortSel.value = "default"; sortMode = "default";
+        currentCategory = "All"; searchInput.value = ""; sortSel.value = appSettings.defaultSort; sortMode = appSettings.defaultSort;
         document.querySelectorAll(".category").forEach(button => {
             const selected = button.dataset.category === "All";
             button.classList.toggle("active", selected);
@@ -8016,6 +8520,7 @@ function navigateApp(view) {
     else if (view === "stats") openAdvancedStats();
     else if (view === "community") openGroups();
     else if (view === "profile") currentUser ? openProfile(currentUser.uid) : openAuth("login");
+    else if (view === "settings") openSettings();
 }
 
 document.querySelectorAll(".primary-nav [data-app-view]").forEach(button => {
@@ -8035,8 +8540,17 @@ renderChatLoggedOut();
 renderDaily();
 renderRecent();
 initialize().then(() => {
-    const sharedCollectionId = new URLSearchParams(window.location.search).get("collection");
-    if (sharedCollectionId) openSharedCollection(sharedCollectionId);
+    appInitialized = true;
+    const route = new URL(window.location.href);
+    pendingGameReportKey = String(route.searchParams.get("_anderdingus_report") || "").slice(0, 180);
+    if (pendingGameReportKey) {
+        route.searchParams.delete("_anderdingus_report");
+        window.history.replaceState(window.history.state, "", route);
+        showQueuedGameReport();
+    } else {
+        const sharedCollectionId = route.searchParams.get("collection");
+        if (sharedCollectionId) openSharedCollection(sharedCollectionId);
+    }
 }).catch(error => console.warn("Application initialization failed:", error));
 </script>
 
