@@ -1047,6 +1047,53 @@ input:focus, textarea:focus, select:focus { border-color: rgba(155,140,255,.7); 
 .community-feed-loading::before { width: 14px; height: 14px; border: 2px solid rgba(190,205,235,.25); border-top-color: var(--accent); border-radius: 50%; content: ""; animation: feed-spin .7s linear infinite; }
 @keyframes feed-spin { to { transform: rotate(360deg); } }
 @keyframes feed-enter { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+#modal.ai-modal { display: flex; width: min(1440px,100%); height: min(94dvh,100%); max-height: 94dvh; flex-direction: column; overflow: hidden; padding: 14px; }
+#modal.ai-modal #modalBody { display: flex; flex: 1; min-height: 0; }
+.ai-page { display: flex; flex: 1; min-width: 0; min-height: 0; flex-direction: column; }
+.ai-page-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; padding: 2px 38px 12px 2px; }
+.ai-page-head h2 { margin: 0; }
+.ai-page-head p { margin: 4px 0 0; }
+.ai-layout { display: grid; flex: 1; min-height: 0; grid-template-columns: minmax(210px,270px) minmax(0,1fr); gap: 12px; }
+.ai-sidebar, .ai-chat-panel { min-width: 0; min-height: 0; border: 1px solid var(--line); border-radius: 15px; background: rgba(8,12,22,.34); }
+.ai-sidebar { display: flex; flex-direction: column; gap: 9px; padding: 10px; }
+.ai-sidebar input { width: 100%; padding: 9px 10px; }
+.ai-conversation-list { display: grid; min-height: 0; gap: 5px; overflow-y: auto; }
+.ai-conversation-row { display: flex; min-width: 0; align-items: center; gap: 5px; }
+.ai-conversation-row > button:first-child { flex: 1; min-width: 0; overflow: hidden; padding: 9px; border: 1px solid transparent; border-radius: 9px; background: transparent; color: var(--text); text-align: left; text-overflow: ellipsis; white-space: nowrap; cursor: pointer; }
+.ai-conversation-row > button:first-child:hover, .ai-conversation-row.active > button:first-child { border-color: var(--line); background: var(--surface-hover); }
+.ai-conversation-tools { display: flex; gap: 3px; }
+.ai-chat-panel { display: flex; flex-direction: column; padding: 12px; }
+.ai-chat-toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; padding: 0 0 9px; border-bottom: 1px solid var(--line); }
+.ai-chat-toolbar label { display: flex; align-items: center; gap: 7px; color: var(--muted); font-size: 12px; }
+.ai-chat-toolbar select { max-width: min(60vw,340px); padding: 7px 9px; }
+.ai-status { color: var(--muted); font-size: 12px; }
+.ai-status[data-state="error"] { color: #ff9aab; }
+.ai-status[data-state="ready"] { color: var(--mint); }
+.ai-messages { display: flex; flex: 1; min-height: 120px; flex-direction: column; gap: 10px; overflow-y: auto; padding: 12px 4px; }
+.ai-message { max-width: min(92%,860px); padding: 11px 13px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface-raised); overflow-wrap: anywhere; }
+.ai-message.user { align-self: flex-end; background: rgba(111,94,214,.22); }
+.ai-message.assistant { align-self: flex-start; }
+.ai-user-content { white-space: pre-wrap; }
+.ai-message p:first-child { margin-top: 0; }
+.ai-message p:last-child { margin-bottom: 0; }
+.ai-message pre { overflow-x: auto; padding: 12px; border: 1px solid var(--line); border-radius: 10px; background: #080b12; }
+.ai-message code { padding: 1px 4px; border-radius: 5px; background: rgba(0,0,0,.26); font-family: ui-monospace,SFMono-Regular,Consolas,monospace; font-size: .92em; }
+.ai-message pre code { padding: 0; background: transparent; }
+.ai-message blockquote { margin: 8px 0; padding-left: 10px; border-left: 3px solid var(--accent); color: var(--muted); }
+.ai-message-actions { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 8px; }
+.ai-suggestions { display: flex; flex-wrap: wrap; gap: 6px; padding: 0 0 8px; }
+.ai-composer { display: grid; grid-template-columns: minmax(0,1fr) auto; align-items: end; gap: 8px; padding-top: 8px; border-top: 1px solid var(--line); }
+.ai-composer textarea { width: 100%; min-height: 54px; max-height: 180px; padding: 11px; resize: vertical; }
+.ai-composer-tools { display: flex; flex-direction: column; gap: 6px; }
+.ai-admin-settings { display: grid; gap: 8px; padding: 10px; border: 1px solid var(--line); border-radius: 12px; background: rgba(155,140,255,.07); }
+.ai-admin-settings label { display: flex; align-items: center; gap: 7px; font-size: 13px; }
+.ai-admin-settings input[type="checkbox"] { width: auto; }
+.ai-approved-models { display: grid; max-height: 150px; gap: 4px; overflow-y: auto; }
+.ai-error { color: #ff9aab; }
+.ai-empty { display: grid; flex: 1; place-content: center; padding: 18px; color: var(--muted); text-align: center; }
+.ai-dot { display: inline-block; width: 7px; height: 7px; margin-right: 5px; border-radius: 50%; background: currentColor; }
+.ai-loading { display: inline-flex; align-items: center; gap: 8px; color: var(--muted); }
+.ai-loading::before { width: 13px; height: 13px; border: 2px solid rgba(190,205,235,.2); border-top-color: var(--accent); border-radius: 50%; content: ""; animation: feed-spin .7s linear infinite; }
 .player-new-tab-fallback { position: fixed; z-index: 5; right: 12px; bottom: 12px; left: 12px; padding: 11px 14px; border: 1px solid rgba(155,140,255,.3); border-radius: 12px; background: rgba(16,21,34,.96); color: #e8ebf6; font: 14px/1.45 system-ui,sans-serif; }
 .player-new-tab-fallback button { margin-left: 8px; padding: 7px 11px; border: 1px solid rgba(255,255,255,.2); border-radius: 8px; background: #6554d2; color: white; font: inherit; cursor: pointer; }
 .player-new-tab-fallback a { margin-left: 8px; color: #c9c1ff; }
@@ -1095,6 +1142,15 @@ input:focus, textarea:focus, select:focus { border-color: rgba(155,140,255,.7); 
     .community-post-head { gap: 8px; }
     .community-post-type { max-width: 40%; overflow: hidden; text-overflow: ellipsis; }
     .community-comment-form { align-items: stretch; flex-direction: column; }
+    #modal.ai-modal { width: 100%; height: 100dvh; max-height: 100dvh; padding: 10px; border-radius: 0; }
+    .ai-page-head { padding-right: 40px; }
+    .ai-layout { grid-template-columns: minmax(0,1fr); grid-template-rows: minmax(110px,22dvh) minmax(0,1fr); }
+    .ai-sidebar { overflow: hidden; }
+    .ai-conversation-list { grid-template-columns: repeat(auto-fill,minmax(150px,1fr)); align-content: start; }
+    .ai-message { max-width: 100%; }
+    .ai-chat-toolbar select { max-width: 58vw; }
+    .ai-composer { grid-template-columns: minmax(0,1fr); }
+    .ai-composer-tools { flex-direction: row; justify-content: flex-end; }
 }
 </style>
 </head>
@@ -1111,6 +1167,7 @@ input:focus, textarea:focus, select:focus { border-color: rgba(155,140,255,.7); 
         <button type="button" data-app-view="discover"><span class="nav-icon">🔎</span><span>Discover</span></button>
         <button type="button" data-app-view="collections"><span class="nav-icon">📚</span><span>Collections</span></button>
         <button type="button" data-app-view="activity"><span class="nav-icon">📰</span><span>Activity</span></button>
+        <button type="button" data-app-view="ai"><span class="nav-icon">✨</span><span>AI Assistant</span></button>
         <button type="button" data-app-view="challenges"><span class="nav-icon">⚔️</span><span>Challenges</span></button>
         <button type="button" data-app-view="events"><span class="nav-icon">🎉</span><span>Events</span></button>
         <button type="button" data-app-view="stats"><span class="nav-icon">📈</span><span>Stats</span></button>
@@ -1235,7 +1292,7 @@ import {
     getFirestore, doc, getDoc, getDocs, setDoc, updateDoc, deleteDoc,
     onSnapshot, collection, collectionGroup, query, where, orderBy, limit, addDoc,
     serverTimestamp, arrayUnion, arrayRemove, increment, runTransaction,
-    FieldPath, writeBatch
+    FieldPath, writeBatch, startAfter
 } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js";
 import { getAnalytics, isSupported, logEvent } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-analytics.js";
 
@@ -1256,6 +1313,9 @@ const firebaseConfig = {
     appId: "1:651897837940:web:c76b341164804f4c2f3421",
     measurementId: "G-LLCMKX8TJ7"
 };
+
+// Set this to the deployed free Cloudflare Worker URL (the app never stores the OpenRouter key).
+const AI_API_BASE_URL = "";
 
 // Optional: paste your reCAPTCHA v3 site key here to turn on Firebase App Check.
 // (Firebase console -> App Check -> register your web app with reCAPTCHA v3.)
@@ -1333,6 +1393,7 @@ let favorites = new Set(
 let currentUser = null;
 let profile = null;
 let isAdmin = false;
+let aiModalState = null;
 let registering = false;
 let syncedFavs = false;
 let friends = [];
@@ -1918,6 +1979,7 @@ function openModal(...content) {
     modalRefresh = null;
     overlay.classList.remove("game-player-overlay");
     modalBody.parentElement.classList.remove("game-player-modal");
+    modalBody.parentElement.classList.remove("ai-modal");
     modalBody.replaceChildren(...content);
     overlay.hidden = false;
     modalBody.parentElement.scrollTop = 0;
@@ -1937,6 +1999,7 @@ function closeModal() {
     modalRefresh = null;
     overlay.classList.remove("game-player-overlay");
     modalBody.parentElement.classList.remove("game-player-modal");
+    modalBody.parentElement.classList.remove("ai-modal");
     const returnFocus = modalReturnFocus;
     modalReturnFocus = null;
     if (returnFocus?.isConnected) returnFocus.focus();
@@ -4442,6 +4505,7 @@ function teardown() {
 onAuthStateChanged(auth, user => {
     teardown();
     currentUser = user;
+    if (aiModalState && aiModalState.uid !== user?.uid) closeModal();
 
     if (user) {
         loadDashboardRank();
@@ -7204,6 +7268,726 @@ async function openAdvancedStats() {
     } else challenges.replaceChildren(h("h3", { textContent: "⚔️ Challenge record" }), h("p", { class: "muted", textContent: "Log in to view friend challenge history." }));
 }
 
+const AI_SUGGESTED_PROMPTS = [
+    "Recommend a few games from the catalog for me.",
+    "How does XP and leveling work here?",
+    "Which achievements should I work on next?",
+    "Find public communities that match my interests.",
+    "Analyze my available player stats.",
+    "Help me debug a programming problem."
+];
+
+function aiApiUrl(path) {
+    const base = String(window.ANDERDINGUS_AI_API_BASE_URL || AI_API_BASE_URL || "").trim().replace(/\/+$/, "");
+    if (!base) throw new Error("The AI worker URL has not been configured yet. An administrator must deploy the free worker and set AI_API_BASE_URL in index.html.");
+    let url;
+    try { url = new URL(`${base}${path}`); }
+    catch (error) { throw new Error("The configured AI worker URL is invalid. Check AI_API_BASE_URL in index.html."); }
+    if (url.protocol !== "https:" && !(url.protocol === "http:" && ["localhost", "127.0.0.1"].includes(url.hostname))) {
+        throw new Error("The AI worker must use HTTPS (HTTP is allowed only on localhost during development).");
+    }
+    return url.toString();
+}
+
+function aiFriendlyError(error) {
+    if (error instanceof TypeError) return "Could not reach the AI worker. Check its URL, deployment, allowed website origin, and internet connection.";
+    return error?.message || "The AI request failed. Retry shortly.";
+}
+
+async function aiApiRequest(path, options = {}) {
+    if (!currentUser) throw new Error("Sign in to use Anderdingus AI.");
+    const token = await currentUser.getIdToken();
+    let response;
+    try {
+        response = await fetch(aiApiUrl(path), {
+            ...options,
+            headers: {
+                Authorization: `Bearer ${token}`,
+                ...(options.body ? { "Content-Type": "application/json" } : {}),
+                ...options.headers
+            }
+        });
+    } catch (error) {
+        if (error instanceof TypeError) throw new Error("Could not reach the AI worker. Check its URL, deployment, and allowed website origins.");
+        throw error;
+    }
+    let payload = {};
+    try { payload = await response.json(); } catch (error) { /* response may be an empty preflight/error body */ }
+    if (!response.ok) throw new Error(payload.error || `The AI service returned HTTP ${response.status}.`);
+    return payload;
+}
+
+function aiTimestampValue(value) {
+    if (!value) return 0;
+    if (typeof value.toMillis === "function") return value.toMillis();
+    const millis = new Date(value).getTime();
+    return Number.isFinite(millis) ? millis : 0;
+}
+
+function aiInlineMarkup(parent, value) {
+    const text = String(value || "");
+    const tokenPattern = /(`[^`]+`|\*\*[^*]+\*\*|__[^_]+__|\*[^*]+\*|_[^_]+_|~~[^~]+~~|\[[^\]]+\]\([^)]+\))/g;
+    let cursor = 0;
+    for (const match of text.matchAll(tokenPattern)) {
+        const index = match.index ?? 0;
+        if (index > cursor) parent.append(document.createTextNode(text.slice(cursor, index)));
+        const token = match[0];
+        if (token.startsWith("`")) parent.append(h("code", { textContent: token.slice(1, -1) }));
+        else if (token.startsWith("**") || token.startsWith("__")) parent.append(h("strong", { textContent: token.slice(2, -2) }));
+        else if (token.startsWith("~~")) parent.append(h("del", { textContent: token.slice(2, -2) }));
+        else if (token.startsWith("*") || token.startsWith("_")) parent.append(h("em", { textContent: token.slice(1, -1) }));
+        else {
+            const linkMatch = token.match(/^\[([^\]]+)\]\(([^)]+)\)$/);
+            let linkUrl;
+            try { linkUrl = new URL(linkMatch?.[2] || ""); } catch (error) { linkUrl = null; }
+            if (linkMatch && linkUrl?.protocol === "https:") {
+                parent.append(h("a", { textContent: linkMatch[1], href: linkUrl.toString(), target: "_blank", rel: "noopener noreferrer" }));
+            } else parent.append(document.createTextNode(token));
+        }
+        cursor = index + token.length;
+    }
+    if (cursor < text.length) parent.append(document.createTextNode(text.slice(cursor)));
+}
+
+function aiMarkdown(content) {
+    const fragment = document.createDocumentFragment();
+    const lines = String(content || "").split(/\r?\n/);
+    let paragraph = [];
+    let list = null;
+    let codeLines = null;
+    let codeLanguage = "";
+
+    const flushParagraph = () => {
+        if (!paragraph.length) return;
+        const node = h("p", {});
+        aiInlineMarkup(node, paragraph.join(" "));
+        fragment.append(node);
+        paragraph = [];
+    };
+    const flushList = () => { list = null; };
+    const flushCode = () => {
+        if (!codeLines) return;
+        const code = h("code", { textContent: codeLines.join("\n") });
+        if (codeLanguage) code.className = `language-${codeLanguage.replace(/[^a-z0-9_-]/gi, "").slice(0, 24)}`;
+        fragment.append(h("pre", {}, code));
+        codeLines = null;
+        codeLanguage = "";
+    };
+
+    for (const line of lines) {
+        const fence = line.match(/^\s*```\s*([\w+-]*)\s*$/);
+        if (fence) {
+            flushParagraph(); flushList();
+            if (codeLines) flushCode();
+            else { codeLines = []; codeLanguage = fence[1] || ""; }
+            continue;
+        }
+        if (codeLines) { codeLines.push(line); continue; }
+        if (!line.trim()) { flushParagraph(); flushList(); continue; }
+        const heading = line.match(/^(#{1,3})\s+(.+)$/);
+        if (heading) {
+            flushParagraph(); flushList();
+            const node = h(`h${heading[1].length + 1}`, {});
+            aiInlineMarkup(node, heading[2]);
+            fragment.append(node);
+            continue;
+        }
+        const quote = line.match(/^>\s?(.*)$/);
+        if (quote) {
+            flushParagraph(); flushList();
+            const node = h("blockquote", {});
+            aiInlineMarkup(node, quote[1]);
+            fragment.append(node);
+            continue;
+        }
+        const bullet = line.match(/^\s*[-*+]\s+(.+)$/);
+        const numbered = line.match(/^\s*\d+[.)]\s+(.+)$/);
+        if (bullet || numbered) {
+            flushParagraph();
+            const desiredType = numbered ? "ol" : "ul";
+            if (!list || list.tagName.toLowerCase() !== desiredType) {
+                flushList();
+                list = h(desiredType, {});
+                fragment.append(list);
+            }
+            const item = h("li", {});
+            aiInlineMarkup(item, (bullet || numbered)[1]);
+            list.append(item);
+            continue;
+        }
+        flushList();
+        paragraph.push(line);
+    }
+    flushParagraph();
+    flushList();
+    flushCode();
+    if (!fragment.childNodes.length) fragment.append(h("p", { textContent: " " }));
+    return fragment;
+}
+
+function aiCatalogContext(message) {
+    const words = String(message || "").toLowerCase().match(/[a-z0-9]{3,}/g) || [];
+    const ignored = new Set(["anderdingus", "recommend", "recommendation", "game", "games", "please", "something", "about", "from", "catalog", "what", "which", "help", "with", "find", "some", "want", "looking", "for", "play"]);
+    const terms = [...new Set(words.filter(word => !ignored.has(word)))].slice(0, 12);
+    const ranked = allGames.map(game => {
+        const name = String(game.name || "");
+        const text = `${name} ${game.category || ""} ${game.description || ""}`.toLowerCase();
+        const score = terms.reduce((sum, term) => sum + (name.toLowerCase().includes(term) ? 4 : text.includes(term) ? 1 : 0), 0);
+        const favorite = favorites.has(gameKey(game)) ? -1 : 0;
+        return { game, score: score + favorite };
+    }).sort((a, b) => b.score - a.score || String(a.game.name).localeCompare(String(b.game.name)));
+    return ranked.slice(0, 20).map(({ game }) => ({
+        name: String(game.name || "").slice(0, 80),
+        category: String(game.category || "").slice(0, 40),
+        description: String(game.description || "").slice(0, 240)
+    }));
+}
+
+function aiMessageOrder(left, right) {
+    const timeDelta = aiTimestampValue(left.data().createdAt) - aiTimestampValue(right.data().createdAt);
+    return timeDelta || left.id.localeCompare(right.id);
+}
+
+async function openAIAssistant() {
+    if (!currentUser) { openAuth("login"); return; }
+    if (!profile) { toast("Your player profile is still loading. Try opening the assistant again in a moment."); return; }
+    const uid = currentUser.uid;
+    const status = h("span", { class: "ai-status", role: "status", textContent: "Connecting to free models…" });
+    const title = h("h2", { textContent: "✨ Anderdingus AI" });
+    const head = h("div", { class: "ai-page-head" }, h("div", {}, title,
+        h("p", { class: "muted", textContent: "A free-model-only gaming and programming assistant." })), status);
+    const newConversation = btn("＋ New conversation", async () => {
+        if (!navigator.onLine) { handleAIOffline(); return; }
+        try {
+            const reference = await addDoc(collection(db, "users", uid, "aiConversations"), {
+                title: "New conversation", createdAt: serverTimestamp(), updatedAt: serverTimestamp()
+            });
+            await selectAIConversation(reference.id);
+        } catch (error) { toast(friendly(error)); }
+    }, "action small");
+    const conversationSearch = h("input", { type: "search", placeholder: "Search conversations", "aria-label": "Search conversations" });
+    const conversationList = h("div", { class: "ai-conversation-list", "aria-label": "Conversation history" });
+    const moreConversations = btn("Load older conversations", async () => loadMoreAIConversations(), "action small ghost");
+    moreConversations.hidden = true;
+    const sidebar = h("aside", { class: "ai-sidebar", "aria-label": "AI conversation history" }, newConversation, conversationSearch, conversationList, moreConversations);
+
+    const modelSelect = h("select", { "aria-label": "AI model" }, h("option", { value: "", textContent: "Checking free models…" }));
+    const modelLabel = h("label", {}, h("span", { textContent: "Free model" }), modelSelect);
+    const modelInfo = h("small", { class: "muted", textContent: "Models are selected from OpenRouter's live :free catalog." });
+    const toolbar = h("div", { class: "ai-chat-toolbar" }, modelLabel, modelInfo);
+    const messages = h("div", { class: "ai-messages", role: "log", "aria-live": "polite", "aria-label": "Assistant conversation" });
+    const suggestions = h("div", { class: "ai-suggestions", "aria-label": "Suggested prompts" }, AI_SUGGESTED_PROMPTS.map(prompt =>
+        btn(prompt, () => { composer.value = prompt; composer.focus(); }, "action small ghost")));
+    const composer = h("textarea", { maxLength: 4000, placeholder: "Ask about games, achievements, communities, stats, or code…", "aria-label": "Message Anderdingus AI" });
+    const sendButton = h("button", { class: "action small", type: "submit", textContent: "Send" });
+    const stopButton = h("button", { class: "action small danger", type: "button", textContent: "Stop" });
+    stopButton.hidden = true;
+    const composerForm = h("form", { class: "ai-composer", autocomplete: "off" }, composer,
+        h("div", { class: "ai-composer-tools" }, sendButton, stopButton));
+    const thread = h("section", { class: "ai-chat-panel", "aria-label": "AI chat" }, toolbar, messages, suggestions, composerForm);
+    const layout = h("div", { class: "ai-layout" }, sidebar, thread);
+
+    const adminDetails = h("details", { class: "ai-admin-settings" });
+    const adminSummary = h("summary", { textContent: "⚙ AI model settings" });
+    const adminHint = h("p", { class: "muted", textContent: "Select only currently available OpenRouter models ending in :free. The worker rejects all other IDs." });
+    const adminDefault = h("select", { "aria-label": "Default free model" });
+    const allowUserModels = h("input", { type: "checkbox" });
+    const approvedModels = h("div", { class: "ai-approved-models" });
+    const saveAISettings = btn("Save model settings", async () => saveAIModelSettings(), "action small");
+    const adminError = h("p", { class: "ai-error", role: "alert" });
+    adminDetails.append(adminSummary,
+        h("label", {}, h("span", { textContent: "Administrator default model" }), adminDefault),
+        h("label", {}, allowUserModels, h("span", { textContent: "Allow users to choose an approved free model" })),
+        h("div", {}, h("strong", { textContent: "Approved user models" }), approvedModels), adminHint, saveAISettings, adminError);
+    adminDetails.hidden = true;
+    sidebar.append(adminDetails);
+
+    const page = h("div", { class: "ai-page" }, head, layout);
+    const state = {
+        uid, page, status, conversationList, conversationSearch, moreConversations,
+        messages, composer, composerForm, sendButton, stopButton, modelSelect, modelLabel,
+        modelInfo, adminDetails, adminDefault, allowUserModels, approvedModels,
+        saveAISettings, adminError, settings: null, models: [], conversationDocs: new Map(),
+        conversationLiveIds: new Set(), conversationCursor: null, conversationHasMore: false, conversationLoadedOlder: false,
+        currentConversationId: "", messageDocs: new Map(), messageLiveIds: new Set(),
+        oldestMessageCursor: null, messageHasMore: false, loadedOlderMessages: false, failedMessages: new Map(),
+        streamingDraft: "", activeModel: "", abortController: null, stoppedByUser: false,
+        isStreaming: false, unsubConversations: null, unsubMessages: null
+    };
+    aiModalState = state;
+    openModal(page);
+    modalBody.parentElement.classList.add("ai-modal");
+    modalCleanup = () => {
+        state.stoppedByUser = true;
+        state.abortController?.abort();
+        state.unsubConversations?.();
+        state.unsubMessages?.();
+        window.removeEventListener("offline", handleAIOffline);
+        window.removeEventListener("online", handleAIOnline);
+        if (aiModalState === state) aiModalState = null;
+    };
+
+    function setAIStatus(message, stateName = "") {
+        status.textContent = message;
+        status.dataset.state = stateName;
+    }
+
+    function handleAIOffline() {
+        setAIStatus("You're offline. Reconnect before sending; unsent prompts remain in the composer.", "error");
+    }
+
+    function handleAIOnline() {
+        if (!state.isStreaming) setAIStatus("Connection restored. Retry any message that did not finish.", "ready");
+    }
+
+    window.addEventListener("offline", handleAIOffline);
+    window.addEventListener("online", handleAIOnline);
+    if (!navigator.onLine) handleAIOffline();
+
+    function sortedAIConversations() {
+        return [...state.conversationDocs.values()].sort((a, b) =>
+            aiTimestampValue(b.data().updatedAt) - aiTimestampValue(a.data().updatedAt));
+    }
+
+    function renderAIConversations() {
+        const filter = conversationSearch.value.trim().toLowerCase();
+        const rows = sortedAIConversations().filter(snapshot => String(snapshot.data().title || "New conversation").toLowerCase().includes(filter));
+        conversationList.replaceChildren(...rows.map(snapshot => {
+            const conversationId = snapshot.id;
+            const titleText = String(snapshot.data().title || "New conversation").slice(0, 80);
+            const select = btn(titleText, () => selectAIConversation(conversationId), "");
+            const rename = btn("✎", () => renameAIConversation(conversationId), "action small ghost");
+            rename.title = "Rename conversation";
+            rename.setAttribute("aria-label", `Rename ${titleText}`);
+            const remove = btn("✕", () => deleteAIConversation(conversationId), "action small ghost");
+            remove.title = "Delete conversation";
+            remove.setAttribute("aria-label", `Delete ${titleText}`);
+            const row = h("div", { class: `ai-conversation-row${conversationId === state.currentConversationId ? " active" : ""}` }, select,
+                h("div", { class: "ai-conversation-tools" }, rename, remove));
+            return row;
+        }));
+        if (!rows.length) conversationList.append(h("p", { class: "muted", textContent: filter ? "No matching conversations." : "Your saved conversations will appear here." }));
+        moreConversations.hidden = !state.conversationHasMore;
+    }
+
+    function renderAIMessages() {
+        const ordered = [...state.messageDocs.values()].sort(aiMessageOrder);
+        const stickToBottom = messages.scrollHeight - messages.scrollTop - messages.clientHeight < 120;
+        const children = [];
+        if (state.messageHasMore) {
+            children.push(btn("Load older messages", () => loadOlderAIMessages(), "action small ghost"));
+        }
+        if (!state.currentConversationId) {
+            children.push(h("div", { class: "ai-empty" }, h("strong", { textContent: "Start a conversation" }),
+                h("p", { textContent: "Ask about games, progression, communities, your own stats, or programming." })));
+        } else if (!ordered.length && !state.streamingDraft) {
+            children.push(h("div", { class: "ai-empty" }, h("strong", { textContent: "What would you like to explore?" }),
+                h("p", { textContent: "Pick a suggestion below or type your own question." })));
+        }
+        for (let index = 0; index < ordered.length; index++) {
+            const snapshot = ordered[index];
+            const item = snapshot.data();
+            const role = item.role === "assistant" ? "assistant" : "user";
+            const bubble = h("article", { class: `ai-message ${role}` });
+            const content = String(item.content || "");
+            if (role === "assistant") bubble.append(h("div", { class: "ai-markdown" }, aiMarkdown(content)));
+            else bubble.append(h("div", { class: "ai-user-content", textContent: content }));
+            if (role === "assistant" && item.model) bubble.append(h("small", { class: "muted", textContent: `Free model · ${item.model}` }));
+            const actions = h("div", { class: "ai-message-actions" });
+            if (role === "assistant") {
+                actions.append(btn("Copy", async () => {
+                    try { await navigator.clipboard.writeText(content); toast("Response copied."); }
+                    catch (error) { toast("Clipboard access is unavailable in this browser."); }
+                }, "action small ghost"));
+                const priorUser = [...ordered.slice(0, index)].reverse().find(previous => previous.data().role === "user");
+                if (priorUser) actions.append(btn("Regenerate", () => sendAIMessage("", priorUser.id, snapshot.id), "action small ghost"));
+            } else {
+                const nextExchangeMessage = ordered.slice(index + 1).find(next => ["user", "assistant"].includes(next.data().role));
+                const nextAssistant = nextExchangeMessage?.data().role === "assistant";
+                if (state.failedMessages.has(snapshot.id) || !nextAssistant) {
+                    actions.append(btn("Retry", () => sendAIMessage("", snapshot.id), "action small ghost"));
+                }
+                if (state.failedMessages.has(snapshot.id)) bubble.append(h("p", { class: "ai-error", role: "alert", textContent: state.failedMessages.get(snapshot.id) }));
+            }
+            if (actions.childNodes.length) bubble.append(actions);
+            children.push(bubble);
+        }
+        if (state.streamingDraft) {
+            const partial = h("article", { class: "ai-message assistant" },
+                h("div", { class: "ai-markdown" }, aiMarkdown(state.streamingDraft)),
+                h("span", { class: "ai-loading", textContent: "Generating…" }));
+            children.push(partial);
+        }
+        messages.replaceChildren(...children);
+        if (stickToBottom) messages.scrollTop = messages.scrollHeight;
+    }
+
+    function listenAIConversations() {
+        state.unsubConversations?.();
+        const reference = collection(db, "users", uid, "aiConversations");
+        state.unsubConversations = onSnapshot(query(reference, orderBy("updatedAt", "desc"), limit(20)), snapshot => {
+            for (const id of state.conversationLiveIds) state.conversationDocs.delete(id);
+            state.conversationLiveIds = new Set(snapshot.docs.map(document => document.id));
+            snapshot.docs.forEach(document => state.conversationDocs.set(document.id, document));
+            if (!state.conversationLoadedOlder) {
+                state.conversationCursor = snapshot.docs.at(-1) || null;
+                state.conversationHasMore = snapshot.size === 20;
+            }
+            renderAIConversations();
+        }, error => setAIStatus(`Could not load conversation history: ${friendly(error)}`, "error"));
+    }
+
+    async function loadMoreAIConversations() {
+        if (!state.conversationCursor || !state.conversationHasMore) return;
+        moreConversations.disabled = true;
+        try {
+            const snapshot = await getDocs(query(collection(db, "users", uid, "aiConversations"),
+                orderBy("updatedAt", "desc"), startAfter(state.conversationCursor), limit(20)));
+            snapshot.docs.forEach(document => state.conversationDocs.set(document.id, document));
+            state.conversationCursor = snapshot.docs.at(-1) || state.conversationCursor;
+            state.conversationHasMore = snapshot.size === 20;
+            state.conversationLoadedOlder = true;
+            renderAIConversations();
+        } catch (error) { toast(`Could not load older conversations: ${friendly(error)}`); }
+        finally { moreConversations.disabled = false; }
+    }
+
+    async function selectAIConversation(conversationId) {
+        if (state.currentConversationId === conversationId && state.unsubMessages) return;
+        if (state.abortController) {
+            state.stoppedByUser = true;
+            state.abortController.abort();
+        }
+        state.unsubMessages?.();
+        state.currentConversationId = conversationId;
+        state.messageDocs.clear();
+        state.messageLiveIds.clear();
+        state.oldestMessageCursor = null;
+        state.messageHasMore = false;
+        state.loadedOlderMessages = false;
+        state.failedMessages.clear();
+        state.streamingDraft = "";
+        renderAIConversations();
+        renderAIMessages();
+        const reference = collection(db, "users", uid, "aiConversations", conversationId, "messages");
+        state.unsubMessages = onSnapshot(query(reference, orderBy("createdAt", "desc"), limit(50)), snapshot => {
+            for (const id of state.messageLiveIds) state.messageDocs.delete(id);
+            state.messageLiveIds = new Set(snapshot.docs.map(document => document.id));
+            snapshot.docs.forEach(document => state.messageDocs.set(document.id, document));
+            if (!state.loadedOlderMessages) state.oldestMessageCursor = snapshot.docs.at(-1) || null;
+            state.messageHasMore = snapshot.size === 50;
+            renderAIMessages();
+        }, error => setAIStatus(`Could not load messages: ${friendly(error)}`, "error"));
+    }
+
+    async function loadOlderAIMessages() {
+        if (!state.oldestMessageCursor || !state.messageHasMore || !state.currentConversationId) return;
+        const cursor = state.oldestMessageCursor;
+        const button = messages.querySelector("button");
+        if (button) button.disabled = true;
+        try {
+            const snapshot = await getDocs(query(
+                collection(db, "users", uid, "aiConversations", state.currentConversationId, "messages"),
+                orderBy("createdAt", "desc"), startAfter(cursor), limit(50)
+            ));
+            snapshot.docs.forEach(document => state.messageDocs.set(document.id, document));
+            state.oldestMessageCursor = snapshot.docs.at(-1) || cursor;
+            state.loadedOlderMessages = true;
+            state.messageHasMore = snapshot.size === 50;
+            renderAIMessages();
+        } catch (error) { toast(`Could not load older messages: ${friendly(error)}`); }
+    }
+
+    async function renameAIConversation(conversationId) {
+        const current = state.conversationDocs.get(conversationId)?.data()?.title || "New conversation";
+        const titleText = window.prompt("Rename conversation", current);
+        if (titleText === null) return;
+        const nextTitle = titleText.trim().slice(0, 80);
+        if (!nextTitle) { toast("Conversation names cannot be empty."); return; }
+        try {
+            await updateDoc(doc(db, "users", uid, "aiConversations", conversationId), {
+                title: nextTitle, updatedAt: serverTimestamp()
+            });
+        } catch (error) { toast(`Could not rename conversation: ${friendly(error)}`); }
+    }
+
+    async function deleteAIConversation(conversationId) {
+        const titleText = state.conversationDocs.get(conversationId)?.data()?.title || "this conversation";
+        if (!window.confirm(`Delete “${titleText}” and its saved messages? This cannot be undone.`)) return;
+        if (state.currentConversationId === conversationId && state.abortController) {
+            stopGeneration();
+            toast("Generation is stopping. Delete the conversation again once it has stopped.");
+            return;
+        }
+        const messagesRef = collection(db, "users", uid, "aiConversations", conversationId, "messages");
+        try {
+            while (true) {
+                const page = await getDocs(query(messagesRef, limit(400)));
+                if (!page.size) break;
+                const batch = writeBatch(db);
+                page.docs.forEach(document => batch.delete(document.ref));
+                await batch.commit();
+            }
+            await deleteDoc(doc(db, "users", uid, "aiConversations", conversationId));
+            state.conversationDocs.delete(conversationId);
+            if (state.currentConversationId === conversationId) {
+                state.unsubMessages?.();
+                state.unsubMessages = null;
+                state.currentConversationId = "";
+                state.messageDocs.clear();
+                state.messageLiveIds.clear();
+                renderAIMessages();
+            }
+        } catch (error) { toast(`Could not delete conversation: ${friendly(error)}`); }
+    }
+
+    function populateUserModelSelect() {
+        const settings = state.settings;
+        const models = settings?.models || [];
+        const savedPreference = (() => {
+            try { return localStorage.getItem(`anderdingus-ai-model:${uid}`) || ""; }
+            catch (error) { return ""; }
+        })();
+        modelSelect.replaceChildren(...(models.length ? models.map(model => h("option", {
+            value: model.id, textContent: `${model.name} · ${model.id}`
+        })) : [h("option", { value: "", textContent: "No current free models available" })]));
+        const allowed = new Set(models.map(model => model.id));
+        const preferred = allowed.has(savedPreference) ? savedPreference : settings?.defaultModel || "";
+        modelSelect.value = allowed.has(preferred) ? preferred : models[0]?.id || "";
+        state.activeModel = modelSelect.value;
+        modelSelect.disabled = !models.length || !(settings?.administrator || settings?.userModelSelectionEnabled);
+        modelLabel.hidden = !models.length;
+        if (!settings?.defaultAvailable) {
+            setAIStatus("No current default free model is configured. An administrator must select one in AI model settings.", "error");
+        } else {
+            setAIStatus(`${settings.remainingRequests} of ${settings.dailyLimit} free-model requests remain today.`, "ready");
+        }
+    }
+
+    function renderAdminModelSettings() {
+        const settings = state.settings;
+        if (!settings?.administrator) { adminDetails.hidden = true; return; }
+        adminDetails.hidden = false;
+        const models = settings.models || [];
+        adminDefault.replaceChildren(h("option", { value: "", textContent: "Choose a current :free model" }), ...models.map(model =>
+            h("option", { value: model.id, textContent: `${model.name} · ${model.id}` })));
+        adminDefault.value = models.some(model => model.id === settings.defaultModel) ? settings.defaultModel : "";
+        allowUserModels.checked = settings.userModelSelectionEnabled === true;
+        approvedModels.replaceChildren(...models.map(model => {
+            const checkbox = h("input", { type: "checkbox", value: model.id,
+                checked: (settings.approvedModels || []).includes(model.id) || model.id === settings.defaultModel });
+            return h("label", {}, checkbox, h("span", { textContent: `${model.name} · ${model.id}` }));
+        }));
+        adminError.textContent = models.length ? "" : "No current OpenRouter chat models ending in :free were returned.";
+        saveAISettings.disabled = !models.length;
+    }
+
+    async function saveAIModelSettings() {
+        adminError.textContent = "";
+        const defaultModel = adminDefault.value;
+        if (!defaultModel.endsWith(":free")) { adminError.textContent = "Select a current model ending in :free."; return; }
+        const selectedApprovedModels = [...approvedModels.querySelectorAll('input[type="checkbox"]:checked')].map(input => input.value);
+        saveAISettings.disabled = true;
+        try {
+            await aiApiRequest("/admin/settings", {
+                method: "POST",
+                body: JSON.stringify({ defaultModel, userModelSelectionEnabled: allowUserModels.checked, approvedModels: selectedApprovedModels })
+            });
+            toast("Free-model settings saved.");
+            await refreshAISettings();
+        } catch (error) { adminError.textContent = error.message; }
+        finally { saveAISettings.disabled = false; }
+    }
+
+    async function refreshAISettings() {
+        try {
+            state.settings = await aiApiRequest("/settings");
+            state.models = state.settings.models || [];
+            populateUserModelSelect();
+            renderAdminModelSettings();
+        } catch (error) {
+            setAIStatus(error.message, "error");
+            adminError.textContent = error.message;
+            modelSelect.replaceChildren(h("option", { value: "", textContent: "Free model list unavailable" }));
+            modelSelect.disabled = true;
+            state.settings = null;
+            renderAdminModelSettings();
+        }
+    }
+
+    async function persistAIAnswer(conversationId, userMessageId, content, model) {
+        if (!content.trim() || !model.endsWith(":free")) return;
+        const conversationRef = doc(db, "users", uid, "aiConversations", conversationId);
+        const answerRef = doc(db, "users", uid, "aiConversations", conversationId, "messages", `assistant_${userMessageId}`);
+        const batch = writeBatch(db);
+        batch.set(answerRef, {
+            role: "assistant", content: content.slice(0, 16000), model, createdAt: serverTimestamp()
+        });
+        batch.update(conversationRef, { updatedAt: serverTimestamp() });
+        await batch.commit();
+    }
+
+    async function sendAIMessage(messageText, retryMessageId = "", replaceAssistantId = "") {
+        if (state.isStreaming) return;
+        if (!navigator.onLine) { handleAIOffline(); return; }
+        const content = String(messageText || "").trim();
+        const maxLength = state.settings?.maxMessageChars || 4000;
+        if (!retryMessageId && !content) return;
+        if (!retryMessageId && content.length > maxLength) { toast(`Messages are limited to ${maxLength} characters.`); return; }
+        const selectedModel = modelSelect.value || state.settings?.defaultModel || "";
+        if (selectedModel && !selectedModel.endsWith(":free")) { setAIStatus("Only explicit :free model IDs are allowed.", "error"); return; }
+        if (!state.currentConversationId) {
+            try {
+                const reference = await addDoc(collection(db, "users", uid, "aiConversations"), {
+                    title: "New conversation", createdAt: serverTimestamp(), updatedAt: serverTimestamp()
+                });
+                state.currentConversationId = reference.id;
+                await selectAIConversation(reference.id);
+            } catch (error) { setAIStatus(`Could not create conversation: ${friendly(error)}`, "error"); return; }
+        }
+        const conversationId = state.currentConversationId;
+        const conversationRef = doc(db, "users", uid, "aiConversations", conversationId);
+        let userMessageId = retryMessageId;
+        state.sendButton.disabled = true;
+        try {
+            if (replaceAssistantId) {
+                await deleteDoc(doc(db, "users", uid, "aiConversations", conversationId, "messages", replaceAssistantId));
+            }
+            if (!retryMessageId) {
+                const userMessage = await addDoc(collection(conversationRef, "messages"), {
+                    role: "user", content, createdAt: serverTimestamp()
+                });
+                userMessageId = userMessage.id;
+                const savedTitle = state.conversationDocs.get(conversationId)?.data()?.title || "New conversation";
+                if (savedTitle === "New conversation") {
+                    await updateDoc(conversationRef, { title: content.slice(0, 60), updatedAt: serverTimestamp() });
+                } else await updateDoc(conversationRef, { updatedAt: serverTimestamp() });
+            }
+        } catch (error) {
+            state.sendButton.disabled = false;
+            setAIStatus(`Could not save your message: ${friendly(error)}`, "error");
+            return;
+        }
+        state.failedMessages.delete(userMessageId);
+        state.isStreaming = true;
+        state.stoppedByUser = false;
+        state.streamingDraft = "";
+        state.abortController = new AbortController();
+        state.sendButton.disabled = true;
+        state.stopButton.hidden = false;
+        state.composer.disabled = true;
+        setAIStatus("Waiting for a free model…", "");
+        renderAIMessages();
+        let answerText = "";
+        let responseModel = selectedModel;
+        try {
+            const token = await currentUser.getIdToken();
+            const response = await fetch(aiApiUrl("/chat"), {
+                method: "POST",
+                headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json", Accept: "text/event-stream" },
+                body: JSON.stringify({
+                    conversationId, userMessageId, model: selectedModel,
+                    catalog: aiCatalogContext(content || state.messageDocs.get(userMessageId)?.data()?.content)
+                }),
+                signal: state.abortController.signal
+            });
+            if (!response.ok) {
+                let errorData = {};
+                try { errorData = await response.json(); } catch (error) { /* handled as status text */ }
+                throw new Error(errorData.error || `The AI service returned HTTP ${response.status}.`);
+            }
+            if (!response.body) throw new Error("The AI worker did not provide a response stream.");
+            const reader = response.body.getReader();
+            const decoder = new TextDecoder();
+            let buffer = "";
+            let completed = false;
+            while (true) {
+                const { value, done } = await reader.read();
+                if (done) break;
+                buffer += decoder.decode(value, { stream: true }).replace(/\r\n/g, "\n");
+                let boundary;
+                while ((boundary = buffer.indexOf("\n\n")) !== -1) {
+                    const event = buffer.slice(0, boundary);
+                    buffer = buffer.slice(boundary + 2);
+                    for (const line of event.split("\n")) {
+                        if (!line.startsWith("data:")) continue;
+                        let packet;
+                        try { packet = JSON.parse(line.slice(5).trim()); } catch (error) { continue; }
+                        if (packet.status === "started") {
+                            responseModel = packet.model || responseModel;
+                            if (!responseModel.endsWith(":free")) throw new Error("The AI worker attempted to select a non-free model and the response was stopped.");
+                            if (Number.isFinite(packet.remainingRequests)) setAIStatus(`${packet.remainingRequests} free-model requests remain today.`, "ready");
+                        }
+                        if (typeof packet.delta === "string") {
+                            answerText += packet.delta;
+                            state.streamingDraft = answerText;
+                            if (aiModalState === state && state.currentConversationId === conversationId) renderAIMessages();
+                        }
+                        if (packet.error) throw new Error(packet.error);
+                        if (packet.done) completed = true;
+                    }
+                }
+                if (state.abortController.signal.aborted) break;
+            }
+            if (!state.abortController.signal.aborted && !completed) {
+                throw new Error(answerText.trim()
+                    ? "The free-model stream ended before completion. A partial response was saved; retry to try again."
+                    : "The free model ended without a response. Retry your message; no paid model was used.");
+            }
+            if (!state.abortController.signal.aborted && !answerText.trim()) {
+                throw new Error("The free model returned an empty response. Retry your message; no paid model was used.");
+            }
+            if (answerText.trim()) await persistAIAnswer(conversationId, userMessageId, answerText, responseModel);
+            if (!state.abortController.signal.aborted) setAIStatus("Free-model response complete.", "ready");
+            if (state.stoppedByUser) setAIStatus(answerText ? "Generation stopped; the partial response was saved." : "Generation stopped. Retry your message when ready.", "");
+        } catch (error) {
+            if (answerText.trim()) {
+                try { await persistAIAnswer(conversationId, userMessageId, answerText, responseModel); }
+                catch (saveError) { console.warn("Could not save partial AI response:", saveError); }
+            }
+            if (!state.stoppedByUser) {
+                const message = aiFriendlyError(error);
+                state.failedMessages.set(userMessageId, message);
+                setAIStatus(message, "error");
+            } else if (!answerText.trim()) setAIStatus("Generation stopped. Retry your message when ready.", "");
+        } finally {
+            state.isStreaming = false;
+            state.abortController = null;
+            state.streamingDraft = "";
+            state.stopButton.hidden = true;
+            state.sendButton.disabled = false;
+            state.composer.disabled = false;
+            state.stoppedByUser = false;
+            if (aiModalState === state && state.currentConversationId === conversationId) renderAIMessages();
+        }
+    }
+
+    function stopGeneration() {
+        if (!state.abortController) return;
+        state.stoppedByUser = true;
+        state.abortController.abort();
+        setAIStatus("Stopping generation…", "");
+    }
+
+    composerForm.addEventListener("submit", event => {
+        event.preventDefault();
+        if (!navigator.onLine) { handleAIOffline(); return; }
+        const text = composer.value;
+        composer.value = "";
+        sendAIMessage(text).catch(error => setAIStatus(error.message, "error"));
+    });
+    stopButton.addEventListener("click", stopGeneration);
+    conversationSearch.addEventListener("input", renderAIConversations);
+    modelSelect.addEventListener("change", () => {
+        state.activeModel = modelSelect.value;
+        try { localStorage.setItem(`anderdingus-ai-model:${uid}`, modelSelect.value); } catch (error) { /* preference is optional */ }
+    });
+    listenAIConversations();
+    renderAIConversations();
+    renderAIMessages();
+    refreshAISettings();
+}
+
 function navigateApp(view) {
     document.querySelectorAll(".primary-nav [data-app-view]").forEach(button => {
         button.classList.toggle("active", button.dataset.appView === view);
@@ -7226,6 +8010,7 @@ function navigateApp(view) {
         searchInput.focus({ preventScroll: true });
     } else if (view === "collections") openCustomCollections();
     else if (view === "activity") openSocialFeed();
+    else if (view === "ai") openAIAssistant();
     else if (view === "challenges") openChallenges();
     else if (view === "events") openSeasonalEvents();
     else if (view === "stats") openAdvancedStats();

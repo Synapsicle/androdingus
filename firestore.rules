@@ -193,6 +193,31 @@ service cloud.firestore {
       allow write: if false;
     }
 
+    // AI model policy is public to signed-in clients; only existing admins may edit it.
+    // The worker independently checks every selected model against OpenRouter's live :free list.
+    match /aiSettings/{settingsId} {
+      allow read: if signedIn();
+      allow create, update: if signedIn()
+        && isAdmin()
+        && settingsId == 'default'
+        && request.resource.data.keys().hasOnly([
+          'defaultModel', 'userModelSelectionEnabled', 'approvedModels', 'updatedByUid'
+        ])
+        && request.resource.data.keys().hasAll([
+          'defaultModel', 'userModelSelectionEnabled', 'approvedModels', 'updatedByUid'
+        ])
+        && request.resource.data.defaultModel is string
+        && request.resource.data.defaultModel.size() <= 180
+        && request.resource.data.defaultModel.matches('.*:free$')
+        && request.resource.data.userModelSelectionEnabled is bool
+        && request.resource.data.approvedModels is list
+        && request.resource.data.approvedModels.size() >= 1
+        && request.resource.data.approvedModels.size() <= 50
+        && request.resource.data.defaultModel in request.resource.data.approvedModels
+        && request.resource.data.updatedByUid == request.auth.uid;
+      allow delete: if false;
+    }
+
     // Player profiles
     match /users/{uid} {
       allow read: if canReadProfile(uid);
@@ -486,6 +511,63 @@ service cloud.firestore {
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['read'])
           && request.resource.data.read == true;
         allow delete: if false;
+      }
+
+      match /aiConversations/{conversationId} {
+        allow read: if signedIn() && request.auth.uid == uid;
+
+        allow create: if signedIn()
+          && request.auth.uid == uid
+          && request.resource.data.keys().hasOnly(['title', 'createdAt', 'updatedAt'])
+          && request.resource.data.keys().hasAll(['title', 'createdAt', 'updatedAt'])
+          && request.resource.data.title is string
+          && request.resource.data.title.size() >= 1
+          && request.resource.data.title.size() <= 80
+          && request.resource.data.createdAt == request.time
+          && request.resource.data.updatedAt == request.time;
+
+        allow update: if signedIn()
+          && request.auth.uid == uid
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['title', 'updatedAt'])
+          && request.resource.data.title is string
+          && request.resource.data.title.size() >= 1
+          && request.resource.data.title.size() <= 80
+          && request.resource.data.updatedAt == request.time;
+
+        allow delete: if signedIn() && request.auth.uid == uid;
+
+        match /messages/{messageId} {
+          allow read: if signedIn() && request.auth.uid == uid;
+
+          allow create: if (
+            signedIn()
+            && request.auth.uid == uid
+            && request.resource.data.role == 'user'
+            && request.resource.data.keys().hasOnly(['role', 'content', 'createdAt'])
+            && request.resource.data.keys().hasAll(['role', 'content', 'createdAt'])
+            && request.resource.data.content is string
+            && request.resource.data.content.size() >= 1
+            && request.resource.data.content.size() <= 4000
+            && request.resource.data.content.matches('.*\\S.*')
+            && request.resource.data.createdAt == request.time
+          ) || (
+            signedIn()
+            && request.auth.uid == uid
+            && request.resource.data.role == 'assistant'
+            && request.resource.data.keys().hasOnly(['role', 'content', 'model', 'createdAt'])
+            && request.resource.data.keys().hasAll(['role', 'content', 'model', 'createdAt'])
+            && request.resource.data.content is string
+            && request.resource.data.content.size() >= 1
+            && request.resource.data.content.size() <= 16000
+            && request.resource.data.model is string
+            && request.resource.data.model.size() <= 180
+            && request.resource.data.model.matches('.*:free$')
+            && request.resource.data.createdAt == request.time
+          );
+
+          allow update: if false;
+          allow delete: if signedIn() && request.auth.uid == uid;
+        }
       }
     }
 

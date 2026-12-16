@@ -30,6 +30,7 @@ A browser-based game library and gaming community. Browse and launch games, buil
 - Challenge friends to play games or reach a score.
 - Participate in seasonal events.
 - Receive notifications.
+- Ask Anderdingus AI for catalog recommendations, achievement and progression help, public community discovery, player-stat summaries, and programming assistance through OpenRouter free models.
 - Report games, messages, profiles, and other content.
 
 ### 📱 Installable Web App
@@ -107,7 +108,7 @@ The app uses Firebase for authentication, Cloud Firestore, and Analytics when su
 The current Firebase project is:
 
 ```text
-bobby-ef549
+bobby-bcbfe
 ```
 
 To configure your own deployment:
@@ -124,12 +125,54 @@ The repository's `firebase.json` configures the Firestore rules and composite in
 With the Firebase CLI installed and authenticated, deploy the rules using:
 
 ```bash
-firebase deploy --only firestore:rules,firestore:indexes --project bobby-ef549
+firebase deploy --only firestore:rules,firestore:indexes --project bobby-bcbfe
 ```
 
-If you use a different Firebase project, replace `bobby-ef549` with your project ID.
+If you use a different Firebase project, replace `bobby-bcbfe` with your project ID.
 
 The app is designed as a static website and can be hosted on a static web host that serves files over HTTPS.
+
+## ✨ Anderdingus AI (Firebase Spark compatible)
+
+The AI assistant uses OpenRouter's explicitly free model IDs (`:free`) only. Firebase Authentication and Firestore remain on Firebase's Spark/free tier. Since Spark does not provide a secure server runtime for an OpenRouter secret, the API proxy and per-user atomic rate limiter run separately in a Cloudflare Worker and SQLite-backed Durable Object on Cloudflare's Free plan; Firebase Cloud Functions (which would require Blaze billing) are not used. If a separate free worker is not acceptable, a private OpenRouter key cannot safely be used with Firebase Spark alone.
+
+### OpenRouter key and free models
+
+1. Create an OpenRouter account and an API key in [OpenRouter Keys](https://openrouter.ai/settings/keys). Keep the key private. Do not add a payment method, buy credits, enable auto top-ups, or configure a paid model. The assistant never sends model IDs that do not end in `:free`, never uses `openrouter/free`, and never falls back to a paid model.
+2. The worker fetches OpenRouter's live text-model list and presents only currently listed chat models whose IDs end in `:free`. A missing, deprecated, or unavailable free model produces an error; no alternative paid model is tried.
+
+### Deploy the worker on its free plan
+
+From the project directory, use an account on Cloudflare's Free plan (do not upgrade to Workers Paid):
+
+```text
+cd worker
+npm install
+npm test
+npx wrangler login
+npx wrangler secret put OPENROUTER_API_KEY
+npm run deploy
+```
+
+Paste the OpenRouter key only when the secret command prompts. It is stored as a server-side Worker secret; it is not included in the repository, browser JavaScript, or Firestore. The deployment prints a URL similar to `https://anderdingus-ai.<your-account-subdomain>.workers.dev`.
+
+Set `AI_API_BASE_URL` near the Firebase configuration in `index.html` to that exact HTTPS URL (without a trailing slash), then publish the updated static site. Review `worker/wrangler.jsonc` and add the exact origin of the deployed app to `AI_ALLOWED_ORIGINS` before deploying the Worker. Local development origins on ports 5000 and 8000 are included by default. Free-plan limits can make the worker reject requests after its included quota; no paid plan or provider fallback is enabled by this project.
+
+### Firebase configuration and stored data
+
+- Set `FIREBASE_PROJECT_ID` in `worker/wrangler.jsonc` to the same project ID used in `index.html` (`bobby-bcbfe` for this checkout). The worker validates Firebase ID-token signatures and project claims on every non-preflight request. Firestore reads use that user's ID token and existing security rules; no Firebase service-account key is needed.
+- If no administrator document exists yet, create `admins/{your-auth-uid}` in the Firebase console for the account allowed to manage AI settings. The existing rules prevent users from granting themselves administrator access.
+- Deploy the updated Firestore rules (no Blaze upgrade is needed):
+
+```text
+firebase deploy --only firestore:rules --project bobby-bcbfe
+```
+
+- Conversations are stored at `users/{uid}/aiConversations/{conversationId}` with `title`, `createdAt`, and `updatedAt`. Messages are in its `messages/{messageId}` subcollection: user messages contain `role`, `content`, and `createdAt`; assistant messages also store the explicit `:free` model ID.
+- The signed-in app owner can read, create, rename, and delete their conversations and messages only. The `aiSettings/default` document stores `defaultModel`, `userModelSelectionEnabled`, `approvedModels`, and `updatedByUid`; signed-in users can read it, but only existing admins can write it. Request counts and cooldown timestamps live in the worker's per-user Durable Object storage, not Firestore.
+- Configure daily request, cooldown, message/context limits, timeout, Firebase project, and allowed origins in `worker/wrangler.jsonc`. `OPENROUTER_API_KEY` is the only secret and must be managed with `wrangler secret`, never as a `vars` entry.
+
+The Worker and Durable Object are an additional service on Cloudflare's Free plan; Firebase Auth and Firestore stay on Spark. Cloudflare's included usage limits and OpenRouter's free-model availability can change, so requests may temporarily be unavailable without billing or paid-model fallback.
 
 ## ⚠️ Important Notes
 
@@ -149,6 +192,7 @@ The app is designed as a static website and can be hosted on a static web host t
 | `firestore.rules` | Cloud Firestore security rules |
 | `firestore.indexes.json` | Composite indexes for community feed queries |
 | `firebase.json` | Firebase CLI configuration |
+| `worker/` | Free-tier authenticated OpenRouter proxy, rate limiter, and tests |
 | `manifest.json` | Installable web app metadata |
 | `sw.js` | Service worker and app-shell caching |
 | `icon.svg` | Application icon |

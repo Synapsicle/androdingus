@@ -1,0 +1,13 @@
+{
+  "name": "anderdingus-ai-worker",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --experimental-vm-modules --test",
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy"
+  },
+  "devDependencies": {
+    "wrangler": "^4.35.0"
+  }
+}

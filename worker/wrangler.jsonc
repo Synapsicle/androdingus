@@ -1,0 +1,28 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "anderdingus-ai",
+  "main": "src/index.js",
+  "compatibility_date": "2026-12-15",
+  "workers_dev": true,
+  "observability": { "enabled": true },
+  "vars": {
+    "FIREBASE_PROJECT_ID": "bobby-bcbfe",
+    "AI_DAILY_LIMIT": "30",
+    "AI_COOLDOWN_SECONDS": "3",
+    "AI_MAX_MESSAGE_CHARS": "4000",
+    "AI_MAX_CONTEXT_MESSAGES": "20",
+    "AI_MAX_CONTEXT_CHARS": "24000",
+    "AI_REQUEST_TIMEOUT_MS": "60000",
+    "AI_ALLOWED_ORIGINS": "https://synapsicle.github.io,https://bobby-bcbfe.web.app,https://bobby-bcbfe.firebaseapp.com,http://localhost:5000,http://127.0.0.1:5000,http://localhost:8000,http://127.0.0.1:8000",
+    "OPENROUTER_HTTP_REFERER": "https://synapsicle.github.io/androdingus/",
+    "OPENROUTER_APP_NAME": "Anderdingus AI"
+  },
+  "durable_objects": {
+    "bindings": [
+      { "name": "AI_RATE_LIMITER", "class_name": "AIUserRateLimiter" }
+    ]
+  },
+  "migrations": [
+    { "tag": "v1", "new_sqlite_classes": ["AIUserRateLimiter"] }
+  ]
+}
